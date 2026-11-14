@@ -1,10 +1,9 @@
 import { inflateSync, inflateRawSync } from 'node:zlib';
+import { BorderStyle, Document, HeadingLevel, LevelFormat, Packer, Paragraph, TextRun } from 'docx';
 import { config } from '../../config/index.js';
 import { AppError } from '../../utils/errors.js';
 import { openDocx } from './package.js';
 import { detectFeatures, listParagraphs, matchSectionHeading } from './inspect.js';
-import { structureHeuristically } from '../resumes/structureResume.js';
-import { generateResumeDocx } from '../resumes/generate.js';
 
 const BULLET_PREFIX_RE = /^\s*[\u2022\u25AA\u25CF\u00B7\u2023\u25E6\-\*]\s+/;
 const MAX_PDF_STREAM_BYTES = 10 * 1024 * 1024; // 10 MB per stream
@@ -481,37 +480,68 @@ function tokenizeContentStream(stream) {
   return tokens;
 }
 
+function multiplyMatrix(m1, m2) {
+  return [
+    m1[0] * m2[0] + m1[1] * m2[2],
+    m1[0] * m2[1] + m1[1] * m2[3],
+    m1[2] * m2[0] + m1[3] * m2[2],
+    m1[2] * m2[1] + m1[3] * m2[3],
+    m1[4] * m2[0] + m1[5] * m2[2] + m2[4],
+    m1[4] * m2[1] + m1[5] * m2[3] + m2[5],
+  ];
+}
+
+function estimateTextWidth(text, fontSize) {
+  let units = 0;
+  for (const ch of text) {
+    if (ch === ' ') units += 0.30;
+    else if (/[mwMW@%]/.test(ch)) units += 0.82;
+    else if (/[GDOQAHNUBKVXYCRT]/.test(ch)) units += 0.70;
+    else if (/[EFPLSZJ]/.test(ch)) units += 0.60;
+    else if (/[iljtI1.,;:'"!|()\[\]]/.test(ch)) units += 0.30;
+    else if (/[fr]/.test(ch)) units += 0.38;
+    else units += 0.56;
+  }
+  return units * fontSize;
+}
+
 function extractTextRunsFromContentStream(streamText, fontNameToCMap, fallbackCMap) {
   if (!streamText || !/\bBT\b/.test(streamText)) return [];
   const tokens = tokenizeContentStream(streamText);
   const runs = [];
 
   let inText = false;
-  let tx = 0;
-  let ty = 0;
-  let lineX = 0;
-  let lineY = 0;
   let leading = 14;
   let fontSize = 11;
   let currentFont = null;
   let stack = [];
   let inArray = false;
   let arrayItems = [];
-  let ctmX = 0;
-  let ctmY = 0;
+  let ctm = [1, 0, 0, 1, 0, 0];
   const ctmStack = [];
+  let tm = [1, 0, 0, 1, 0, 0];
+  let tlm = [1, 0, 0, 1, 0, 0];
+  let localX = 0;
   let syntheticY = 800;
   let blockMovedY = false;
 
   const resolveCMap = () => (currentFont && fontNameToCMap.get(currentFont)) || fallbackCMap;
 
-  const pushText = (text, advanceHint = 0) => {
+  const pushText = (text) => {
     const clean = text.replace(/\u0000/g, '').replace(/[\r\n]+/g, ' ');
     if (!clean) return;
-    const effX = ctmX + tx;
-    const effY = blockMovedY || ctmY !== 0 ? ctmY + ty : syntheticY;
-    runs.push({ x: effX, y: effY, fontSize, text: clean });
-    tx += Math.max(clean.length * (fontSize * 0.45), advanceHint);
+    const M = multiplyMatrix(tm, ctm);
+    const scaleY = Math.hypot(M[2], M[3]) || 1;
+    const effFontSize = Math.max(
+      4,
+      Math.min(72, scaleY !== 1 && fontSize * scaleY >= 4 ? fontSize * scaleY : fontSize),
+    );
+    const hasTransform =
+      blockMovedY || ctm[4] !== 0 || ctm[5] !== 0 || tm[4] !== 0 || tm[5] !== 0;
+    const effX = hasTransform ? M[4] + localX : localX;
+    const effY = hasTransform ? M[5] : syntheticY;
+    runs.push({ x: effX, y: effY, fontSize: effFontSize, text: clean, seq: runs.length });
+    localX += estimateTextWidth(clean, effFontSize);
   };
 
   for (const tok of tokens) {
@@ -537,24 +567,25 @@ function extractTextRunsFromContentStream(streamText, fontNameToCMap, fallbackCM
 
     const op = tok.value;
     if (op === 'q') {
-      ctmStack.push({ x: ctmX, y: ctmY });
+      ctmStack.push([...ctm]);
     } else if (op === 'Q') {
       const prev = ctmStack.pop();
-      if (prev) {
-        ctmX = prev.x;
-        ctmY = prev.y;
-      }
+      if (prev) ctm = prev;
     } else if (op === 'cm' && stack.length >= 6) {
-      const f = Number(stack[stack.length - 1]?.value);
-      const e = Number(stack[stack.length - 2]?.value);
-      if (Number.isFinite(e)) ctmX += e;
-      if (Number.isFinite(f)) ctmY += f;
+      const m = [
+        Number(stack[stack.length - 6]?.value) || 0,
+        Number(stack[stack.length - 5]?.value) || 0,
+        Number(stack[stack.length - 4]?.value) || 0,
+        Number(stack[stack.length - 3]?.value) || 0,
+        Number(stack[stack.length - 2]?.value) || 0,
+        Number(stack[stack.length - 1]?.value) || 0,
+      ];
+      ctm = multiplyMatrix(m, ctm);
     } else if (op === 'BT') {
       inText = true;
-      tx = 0;
-      ty = 0;
-      lineX = 0;
-      lineY = 0;
+      tm = [1, 0, 0, 1, 0, 0];
+      tlm = [1, 0, 0, 1, 0, 0];
+      localX = 0;
       syntheticY -= leading;
       blockMovedY = false;
     } else if (op === 'ET') {
@@ -569,36 +600,44 @@ function extractTextRunsFromContentStream(streamText, fontNameToCMap, fallbackCM
         const l = stack[stack.length - 1];
         if (l?.type === 'num') leading = Math.abs(l.value) || 14;
       } else if ((op === 'Td' || op === 'TD') && stack.length >= 2) {
-        const dy = stack[stack.length - 1]?.value || 0;
-        const dx = stack[stack.length - 2]?.value || 0;
+        const dy = Number(stack[stack.length - 1]?.value) || 0;
+        const dx = Number(stack[stack.length - 2]?.value) || 0;
         if (op === 'TD' && dy !== 0) leading = Math.abs(dy);
         if (dy !== 0) blockMovedY = true;
-        lineX += dx;
-        lineY += dy;
-        tx = lineX;
-        ty = lineY;
+        tlm = multiplyMatrix([1, 0, 0, 1, dx, dy], tlm);
+        tm = [...tlm];
+        localX = 0;
       } else if (op === 'Tm' && stack.length >= 6) {
-        const e = stack[stack.length - 2]?.value || 0;
-        const f = stack[stack.length - 1]?.value || 0;
-        const a = Math.abs(stack[stack.length - 6]?.value || 1);
-        const d = Math.abs(stack[stack.length - 3]?.value || 1);
-        if (a > 2 && d > 2 && fontSize <= 1.5) fontSize = Math.max(a, d);
-        if (f !== 0 || f !== lineY) blockMovedY = true;
-        lineX = e;
-        lineY = f;
-        tx = e;
-        ty = f;
+        const a = Number(stack[stack.length - 6]?.value);
+        const b = Number(stack[stack.length - 5]?.value);
+        const c = Number(stack[stack.length - 4]?.value);
+        const d = Number(stack[stack.length - 3]?.value);
+        const e = Number(stack[stack.length - 2]?.value) || 0;
+        const f = Number(stack[stack.length - 1]?.value) || 0;
+        tlm = [
+          Number.isFinite(a) ? a : 1,
+          Number.isFinite(b) ? b : 0,
+          Number.isFinite(c) ? c : 0,
+          Number.isFinite(d) ? d : 1,
+          e,
+          f,
+        ];
+        tm = [...tlm];
+        localX = 0;
+        blockMovedY = true;
+        const tmScale = Math.hypot(tlm[0], tlm[1]);
+        if (tmScale > 2 && fontSize <= 1.5) fontSize = tmScale;
       } else if (op === 'T*') {
         blockMovedY = true;
-        lineY -= leading;
-        tx = lineX;
-        ty = lineY;
+        tlm = multiplyMatrix([1, 0, 0, 1, 0, -leading], tlm);
+        tm = [...tlm];
+        localX = 0;
       } else if ((op === 'Tj' || op === "'" || op === '"') && stack.length >= 1) {
         if (op === "'" || op === '"') {
           blockMovedY = true;
-          lineY -= leading;
-          tx = lineX;
-          ty = lineY;
+          tlm = multiplyMatrix([1, 0, 0, 1, 0, -leading], tlm);
+          tm = [...tlm];
+          localX = 0;
         }
         const arg = stack[stack.length - 1];
         const cmap = resolveCMap();
@@ -619,7 +658,7 @@ function extractTextRunsFromContentStream(streamText, fontNameToCMap, fallbackCM
               combined += decodeLiteralToken(item.value, cmap);
             } else if (item.type === 'hex') {
               combined += decodeHexToken(item.value, cmap);
-            } else if (item.type === 'num' && item.value < -180) {
+            } else if (item.type === 'num' && item.value < -260) {
               if (combined && !combined.endsWith(' ')) combined += ' ';
             }
           }
@@ -677,10 +716,136 @@ function splitOversizedLine(line, maxLen = 450) {
   return out;
 }
 
+const CAPS_JOIN_ALLOW = new Set([
+  'SUMMARY',
+  'PROFILE',
+  'OBJECTIVE',
+  'EDUCATION',
+  'EXPERIENCE',
+  'PROJECTS',
+  'SKILLS',
+  'CERTIFICATIONS',
+  'CERTIFICATES',
+  'ACHIEVEMENTS',
+  'AWARDS',
+  'LANGUAGES',
+  'INTERESTS',
+  'REFERENCES',
+  'HIGHLIGHTS',
+  'QUALIFICATIONS',
+  'SAP',
+  'SQL',
+  'AWS',
+  'GCP',
+  'API',
+  'HTML',
+  'CSS',
+  'PHP',
+  'GIT',
+  'UI',
+  'UX',
+  'QA',
+]);
+
+const CAPS_STOP_WORDS = new Set([
+  'A',
+  'I',
+  'IN',
+  'ON',
+  'AT',
+  'TO',
+  'BY',
+  'OF',
+  'OR',
+  'AS',
+  'AN',
+  'IS',
+  'IT',
+  'IF',
+  'US',
+  'UK',
+  'AM',
+  'PM',
+  'MY',
+  'THE',
+  'AND',
+  'FOR',
+  'NOT',
+  'WITH',
+  'FROM',
+]);
+
+function repairBrokenKerningSpaces(line) {
+  let out = line.replace(
+    /(?:^|(?<=\s))([A-Z]{1,5}(?:\s+[A-Z]{1,5})+)(?=\s|$|[.,;:|/-])/g,
+    (match) => {
+      const tokens = match.split(/\s+/);
+      const joined = tokens.join('');
+      if (CAPS_JOIN_ALLOW.has(joined)) return joined;
+      if (tokens.length >= 2 && tokens.every((t) => t.length === 1)) return joined;
+      if (!tokens.some((t) => CAPS_STOP_WORDS.has(t)) && tokens.some((t) => t.length === 1)) {
+        return joined;
+      }
+      return match;
+    },
+  );
+
+  out = out.replace(/\b([B-HJ-Z])\s+([a-z]{2,})\b/g, '$1$2');
+  out = out.replace(
+    /\bA\s+(lliance|dministrat[a-z]+|ssociat[a-z]+|ccount[a-z]*|pplicat[a-z]+|utomat[a-z]+|nalys[a-z]+|ssign[a-z]+|chiev[a-z]+|ssist[a-z]+|rchitect[a-z]*)\b/g,
+    'A$1',
+  );
+  out = out.replace(/\b([mw])\s+([a-z]{2,})\b/g, '$1$2');
+  out = out.replace(
+    /\b([A-Za-z]*[mwMW])\s+(pleted|pletion|pstart|pus|ation|ations|proved|proving|ooth|ance|ances|inistrat[a-z]+|anage[a-z]*|aintain[a-z]*|er|ers|ent|ents|entation|entations|ay|ays|s)\b/g,
+    '$1$2',
+  );
+  out = out.replace(/\s+([.,;:])/g, '$1');
+  return out;
+}
+
+function mergeWrappedPdfLines(lines) {
+  const merged = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (merged.length > 0) {
+      const prev = merged[merged.length - 1];
+      const prevHeadingProbe =
+        prev.length <= 48
+          ? prev.replace(/^(?:\d+|[IVX]+)[.)]\s*/i, '').replace(/[:|\-\u2013\u2014]+$/, '').trim()
+          : '';
+      const prevIsHeading = Boolean(
+        (prevHeadingProbe && matchSectionHeading(prevHeadingProbe)) || matchSectionHeading(prev),
+      );
+      if (
+        !prevIsHeading &&
+        (prev.length >= 42 || /,\s*$/.test(prev)) &&
+        !/[.!?:]$/.test(prev) &&
+        !/@|https?:\/\/|linkedin\.com|github\.com/i.test(line) &&
+        !BULLET_PREFIX_RE.test(line) &&
+        /^[a-z]/.test(line) &&
+        prev.length + line.length + 1 <= 420
+      ) {
+        merged[merged.length - 1] = `${prev} ${line}`;
+        continue;
+      }
+    }
+    merged.push(line);
+  }
+  return merged;
+}
+
 function groupRunsIntoLines(runs) {
   if (!runs.length) return [];
+  const quarter = Math.max(1, Math.floor(runs.length * 0.25));
+  const avg = (slice) => slice.reduce((acc, r) => acc + r.y, 0) / slice.length;
+  const firstAvgY = avg(runs.slice(0, quarter));
+  const lastAvgY = avg(runs.slice(-quarter));
+  const ascending = firstAvgY < lastAvgY - 15;
+
   const sorted = [...runs].sort((a, b) => {
-    if (Math.abs(b.y - a.y) > 3.2) return b.y - a.y;
+    if (Math.abs(b.y - a.y) > 3.2) return ascending ? a.y - b.y : b.y - a.y;
     return a.x - b.x;
   });
 
@@ -704,22 +869,29 @@ function groupRunsIntoLines(runs) {
       if (!part) continue;
       if (prevEnd !== null) {
         const gap = item.x - prevEnd;
+        const endsWithWideOrCap = /(?:[mwMW]|(?:\s|^)[B-HJ-Z])$/.test(line);
+        const startsLower = /^[a-z]/.test(part);
+        const spaceThreshold =
+          endsWithWideOrCap && startsLower ? item.fontSize * 0.60 : item.fontSize * 0.34;
+
         if (gap > Math.max(24, item.fontSize * 2.2) && !line.endsWith('  ')) {
           line += '  ';
-        } else if (gap > item.fontSize * 0.18 && !line.endsWith(' ') && !part.startsWith(' ')) {
+        } else if (gap > spaceThreshold && !line.endsWith(' ') && !part.startsWith(' ')) {
           line += ' ';
         }
       }
       line += part;
-      prevEnd = item.x + part.length * (item.fontSize * 0.48);
+      prevEnd = item.x + estimateTextWidth(part, item.fontSize);
     }
-    const cleaned = line
-      .replace(/[^\x20-\x7E\u00A0-\u024F\u2010-\u2027\u2030-\u205E]/g, ' ')
-      .replace(/[ \t]{2,}/g, '  ')
-      .trim();
+    const cleaned = repairBrokenKerningSpaces(
+      line
+        .replace(/[^\x20-\x7E\u00A0-\u024F\u2010-\u2027\u2030-\u205E]/g, ' ')
+        .replace(/[ \t]{2,}/g, '  ')
+        .trim(),
+    );
     if (cleaned) lines.push(...splitOversizedLine(cleaned));
   }
-  return lines;
+  return mergeWrappedPdfLines(lines);
 }
 
 function getPageOrderStreams(objects) {
@@ -829,67 +1001,103 @@ function linesToRawParagraphs(lines) {
 }
 
 /**
- * Ensures any non-heading lines that heuristic parsing didn't capture (such as long unheaded
- * intros or misc lines) are preserved in `resumeData` so nothing vanishes from the editable DOCX.
+ * Builds an editable .docx working draft directly from extracted PDF paragraphs in their exact
+ * sequential reading order without re-sorting sections or inventing headers.
  */
-function ensureUnmappedLinesPreserved(rawParagraphs, resumeData) {
-  const serialized = JSON.stringify(resumeData).toLowerCase();
-  const extraBullets = [];
-  const headerBio = [];
+async function buildDirectPdfDocx(rawParagraphs) {
+  const children = [];
 
-  for (const p of rawParagraphs) {
-    if (p.isHeading) continue;
-    const clean = p.text.replace(BULLET_PREFIX_RE, '').trim();
-    if (clean.length < 4) continue;
-    const probe = clean.slice(0, Math.min(32, clean.length)).toLowerCase();
-    if (serialized.includes(probe)) continue;
+  rawParagraphs.forEach((p, idx) => {
+    const text = p.text.trim();
+    if (!text) return;
 
-    if (p.section === 'header' && clean.length > 45 && !/@/.test(clean)) {
-      headerBio.push(clean);
-    } else if (p.section !== 'header') {
-      extraBullets.push(...splitOversizedLine(clean, 450));
+    if (idx === 0 && !p.isHeading && !p.isListItem && text.length <= 70) {
+      children.push(
+        new Paragraph({
+          spacing: { after: 80 },
+          children: [new TextRun({ text, bold: true, size: 28, color: '0F172A' })],
+        }),
+      );
+      return;
     }
-  }
 
-  if (headerBio.length > 0 && !resumeData.summary) {
-    const summaryParts = [];
-    let summaryLen = 0;
-    for (const piece of headerBio) {
-      if (summaryLen === 0) {
-        const clipped = piece.slice(0, 650);
-        summaryParts.push(clipped);
-        summaryLen += clipped.length;
-        if (piece.length > 650) {
-          extraBullets.push(...splitOversizedLine(piece.slice(650).trim(), 450));
-        }
-      } else if (summaryLen + piece.length + 1 <= 650) {
-        summaryParts.push(piece);
-        summaryLen += piece.length + 1;
-      } else {
-        extraBullets.push(...splitOversizedLine(piece, 450));
-      }
+    if (p.isHeading) {
+      children.push(
+        new Paragraph({
+          heading: HeadingLevel.HEADING_1,
+          spacing: { before: 180, after: 70 },
+          border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1', space: 3 } },
+          children: [new TextRun({ text, bold: true, size: 22, color: '1B365D' })],
+        }),
+      );
+      return;
     }
-    resumeData.summary = summaryParts.join(' ');
-  } else if (headerBio.length > 0) {
-    extraBullets.unshift(...headerBio.flatMap((piece) => splitOversizedLine(piece, 450)));
-  }
 
-  if (extraBullets.length > 0) {
-    resumeData.additional = [
-      ...(resumeData.additional || []),
-      {
-        id: `add_pdf_${Date.now().toString(36)}`,
-        title: 'Additional Information',
-        bullets: extraBullets.slice(0, 60),
+    if (p.isListItem) {
+      const cleanBullet = text.replace(BULLET_PREFIX_RE, '').trim() || text;
+      children.push(
+        new Paragraph({
+          numbering: { reference: 'pdf-bullets', level: 0 },
+          spacing: { before: 0, after: 45 },
+          children: [new TextRun({ text: cleanBullet, size: 21, color: '1F2937' })],
+        }),
+      );
+      return;
+    }
+
+    children.push(
+      new Paragraph({
+        spacing: { before: 0, after: 60 },
+        children: [new TextRun({ text, size: 21, color: '1F2937' })],
+      }),
+    );
+  });
+
+  const doc = new Document({
+    creator: 'AutoResumeAI',
+    title: 'Imported PDF Resume',
+    styles: {
+      default: {
+        document: {
+          run: { font: 'Calibri', size: 21, color: '1F2937' },
+          paragraph: { spacing: { line: 260, after: 60 } },
+        },
       },
-    ];
-  }
+    },
+    numbering: {
+      config: [
+        {
+          reference: 'pdf-bullets',
+          levels: [
+            {
+              level: 0,
+              format: LevelFormat.BULLET,
+              text: '\u2022',
+              alignment: 'left',
+              style: { paragraph: { indent: { left: 360, hanging: 180 } } },
+            },
+          ],
+        },
+      ],
+    },
+    sections: [
+      {
+        properties: {
+          page: {
+            size: { width: 12240, height: 15840 },
+            margin: { top: 900, right: 1000, bottom: 900, left: 1000, header: 400, footer: 400 },
+          },
+        },
+        children,
+      },
+    ],
+  });
 
-  return resumeData;
+  return Packer.toBuffer(doc);
 }
 
 /**
- * Parses an uploaded PDF resume buffer into structured resume data and generates an editable
+ * Parses an uploaded PDF resume buffer verbatim in reading order and generates an editable
  * working DOCX file with matching paragraph IDs.
  */
 export async function inspectPdfBuffer(buffer) {
@@ -911,8 +1119,7 @@ export async function inspectPdfBuffer(buffer) {
   }
 
   const rawParagraphs = linesToRawParagraphs(lines);
-  const resumeData = ensureUnmappedLinesPreserved(rawParagraphs, structureHeuristically(rawParagraphs));
-  const workingDocxBuffer = await generateResumeDocx(resumeData, { template: 'modern', paper: 'letter' });
+  const workingDocxBuffer = await buildDirectPdfDocx(rawParagraphs);
 
   const docx = await openDocx(workingDocxBuffer);
   const [paragraphs, features] = await Promise.all([listParagraphs(docx), detectFeatures(docx)]);
@@ -925,9 +1132,9 @@ export async function inspectPdfBuffer(buffer) {
       pages: pageCount,
     },
     notes: [
-      'Imported from PDF and converted into an editable resume canvas. Your original PDF stays saved for reference.',
+      'Copied text from your PDF in reading order into an editable working DOCX copy. Your original PDF stays saved unchanged.',
     ],
-    resumeData,
+    resumeData: null,
     docx: workingDocxBuffer.toString('base64'),
     sourceFormat: 'pdf',
   };

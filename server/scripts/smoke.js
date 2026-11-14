@@ -154,18 +154,23 @@ for (const template of ['classic', 'modern', 'compact']) {
   assert.ok(xml.includes('Georgia'), 'styled font persisted in XML');
 }
 
-// PDF inspection -> structured resumeData + editable DOCX working copy
+// PDF inspection -> direct reading-order copy + kerning repair + CTM transform + editable DOCX
 {
   const streamBody = [
+    'q 1 0 0 -1 0 792 cm',
     'BT',
     '/F1 16 Tf',
-    '1 0 0 1 72 720 Tm (Jane Doe) Tj',
+    '1 0 0 -1 72 60 Tm (Jane Doe) Tj',
     '/F1 10 Tf',
-    '1 0 0 1 72 700 Tm (jane@example.com | github.com/janedoe) Tj',
-    '1 0 0 1 72 670 Tm (EXPERIENCE) Tj',
-    '1 0 0 1 72 650 Tm (QA Intern | 2023 - 2024) Tj',
-    '1 0 0 1 72 630 Tm (- Tested web applications and reported bugs in Jira.) Tj',
+    '1 0 0 -1 72 80 Tm (jane@example.com | github.com/janedoe) Tj',
+    '1 0 0 -1 72 110 Tm (ED U CATIO N) Tj',
+    '1 0 0 -1 72 130 Tm (Bachelor of Science in IT 2026) Tj',
+    '1 0 0 -1 72 160 Tm (EXPERIENCE) Tj',
+    '1 0 0 -1 72 180 Tm (QA Intern | 2023 - 2024) Tj',
+    '1 0 0 -1 72 200 Tm (- Successfully com pleted SA P testing workflows to support) Tj',
+    '1 0 0 -1 72 214 Tm (project coordination.) Tj',
     'ET',
+    'Q',
   ].join('\n');
   const pdfText = [
     '%PDF-1.4',
@@ -177,10 +182,17 @@ for (const template of ['classic', 'modern', 'compact']) {
   ].join('\n');
   const pdfInfo = await inspectPdfBuffer(Buffer.from(pdfText, 'latin1'));
   assert.equal(pdfInfo.sourceFormat, 'pdf');
-  assert.equal(pdfInfo.resumeData.contact.name, 'Jane Doe');
-  assert.ok(pdfInfo.paragraphs.some((p) => p.text.includes('Tested web applications')), 'pdf bullets mapped to docx');
+  assert.equal(pdfInfo.resumeData, null, 'imported pdf omits resumeData');
+  const texts = pdfInfo.paragraphs.map((p) => p.text);
+  assert.equal(texts[0], 'Jane Doe', 'reading order preserved top-to-bottom');
+  assert.ok(texts.includes('EDUCATION'), 'broken spaced caps section repaired');
+  assert.ok(texts.indexOf('EDUCATION') < texts.indexOf('EXPERIENCE'), 'section order preserved verbatim');
+  assert.ok(
+    texts.some((t) => t.includes('Successfully completed SAP testing workflows to support project coordination.')),
+    'kerning spaces fixed and wrapped continuation merged',
+  );
   const pdfWorkingDocx = await openDocx(Buffer.from(pdfInfo.docx, 'base64'));
-  assert.ok((await listParagraphs(pdfWorkingDocx)).length >= 3, 'pdf working docx readable');
+  assert.ok((await listParagraphs(pdfWorkingDocx)).length >= 5, 'pdf working docx readable');
 }
 
 // Long >2500-char PDF text stream splits cleanly & legacy long fields pass chatRequestSchema
