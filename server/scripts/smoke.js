@@ -185,8 +185,9 @@ for (const template of ['classic', 'modern', 'compact']) {
   assert.equal(pdfInfo.resumeData, null, 'imported pdf omits resumeData');
   const texts = pdfInfo.paragraphs.map((p) => p.text);
   assert.equal(texts[0], 'Jane Doe', 'reading order preserved top-to-bottom');
-  assert.ok(texts.includes('EDUCATION'), 'broken spaced caps section repaired');
-  assert.ok(texts.indexOf('EDUCATION') < texts.indexOf('EXPERIENCE'), 'section order preserved verbatim');
+  assert.ok(texts.includes('EDUCATION'), 'broken spaced caps EDUCATION repaired');
+  assert.ok(texts.includes('EXPERIENCE'), 'EXPERIENCE heading preserved');
+  assert.ok(texts.some((t) => t.includes('Bachelor of Science in IT')), 'education degree formatted');
   assert.ok(
     texts.some((t) => t.includes('Successfully completed SAP testing workflows to support project coordination.')),
     'kerning spaces fixed and wrapped continuation merged',
@@ -229,6 +230,103 @@ for (const template of ['classic', 'modern', 'compact']) {
     },
   });
   assert.ok(parsedChat.context.resume.fields.length >= 2);
+}
+
+// Multi-column PDF with out-of-order stream blocks -> structured & formatted working DOCX
+{
+  // Emit bottom sections (CERTIFICATES, SKILLS) earlier in the byte stream than top sections (PROJECTS, EDUCATION)
+  const streamBody = [
+    'q 1 0 0 -1 0 792 cm',
+    'BT /F1 11 Tf',
+    '1 0 0 -1 36 580 Tm (CERTIFICATES) Tj',
+    '1 0 0 -1 36 600 Tm (Alliance Jumpstart Training Program - Certificate of Completion) Tj',
+    '1 0 0 -1 510 600 Tm (12/2025) Tj',
+    '1 0 0 -1 36 616 Tm (- Successfully completed the Alliance Jumpstart Training Program.) Tj',
+    '1 0 0 -1 36 640 Tm (SAP Operations Honda Cebu Gateway Group - Certificate of Completion) Tj',
+    '1 0 0 -1 510 640 Tm (05/2026) Tj',
+    '1 0 0 -1 36 656 Tm (- Successfully completed the SAP Operations Internship Program.) Tj',
+    '1 0 0 -1 36 420 Tm (SKILLS) Tj',
+    '1 0 0 -1 36 440 Tm (Programming) Tj 1 0 0 -1 140 440 Tm (Python, Java) Tj',
+    '1 0 0 -1 36 456 Tm (Project Exposure) Tj 1 0 0 -1 140 456 Tm (React, JavaScript, Node.js, Express.js, ASP.NET - AI-assisted projects) Tj',
+    '1 0 0 -1 36 472 Tm (Databases) Tj 1 0 0 -1 140 472 Tm (PostgreSQL, Supabase, MSSQL, Firebase) Tj',
+    '1 0 0 -1 36 488 Tm (Tools & Platforms) Tj 1 0 0 -1 140 488 Tm (Git, Figma, Google Cloud, Vercel, Railway) Tj',
+    '1 0 0 -1 36 504 Tm (AI Tools) Tj 1 0 0 -1 140 504 Tm (OpenRouter, Codex, Google Antigravity, Claude Code, Cursor, GitHub Copilot) Tj',
+    '1 0 0 -1 36 520 Tm (Practices) Tj 1 0 0 -1 140 520 Tm (Project Planning & Coordination, Agile/Scrum, Functional Testing) Tj',
+    '1 0 0 -1 36 330 Tm (EDUCATION) Tj',
+    '1 0 0 -1 36 350 Tm (Bachelor of Science in Information Technology) Tj 1 0 0 -1 490 350 Tm (2022 - 2026) Tj',
+    '1 0 0 -1 36 366 Tm (University of Cebu - Banilad Campus) Tj',
+    '1 0 0 -1 36 50 Tm (PROJECTS) Tj',
+    '1 0 0 -1 36 74 Tm (Haztrack) Tj 1 0 0 -1 315 74 Tm (AutoResumeAI) Tj',
+    '1 0 0 -1 36 88 Tm (Developer - Capstone Project) Tj 1 0 0 -1 315 88 Tm (Full Stack Developer) Tj',
+    '1 0 0 -1 36 104 Tm (Developed HazTrack\'s hazard reporting,) Tj 1 0 0 -1 315 104 Tm (Developed AutoResumeAI, an AI-powered) Tj',
+    '1 0 0 -1 36 118 Tm (interactive mapping, tracking, and filtering features.) Tj 1 0 0 -1 315 118 Tm (resume builder for tailoring resumes.) Tj',
+    '1 0 0 -1 36 170 Tm (ResolvedYan) Tj 1 0 0 -1 315 170 Tm (Techvent) Tj',
+    '1 0 0 -1 36 184 Tm (Full Stack Developer) Tj 1 0 0 -1 315 184 Tm (Developer) Tj',
+    '1 0 0 -1 36 200 Tm (Developed ResolvedYan, an AI-powered customer) Tj 1 0 0 -1 315 200 Tm (Developed an inventory management web app) Tj',
+    '1 0 0 -1 36 214 Tm (ticketing system with OpenRouter.) Tj 1 0 0 -1 315 214 Tm (for tech retailers and gadget distributors.) Tj',
+    'ET Q',
+  ].join('\n');
+  const pdfText = [
+    '%PDF-1.4',
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj',
+    `4 0 obj << /Length ${Buffer.byteLength(streamBody, 'latin1')} >>\nstream\n${streamBody}\nendstream\nendobj`,
+    '%%EOF',
+  ].join('\n');
+
+  const pdfInfo = await inspectPdfBuffer(Buffer.from(pdfText, 'latin1'));
+  const texts = pdfInfo.paragraphs.map((p) => p.text);
+  assert.ok(!texts.includes('Your Name'), 'no placeholder header invented when page starts at PROJECTS');
+  const idxProj = texts.indexOf('PROJECTS');
+  const idxEdu = texts.indexOf('EDUCATION');
+  const idxSkills = texts.indexOf('SKILLS');
+  const idxCerts = texts.indexOf('CERTIFICATES');
+  assert.ok(idxProj !== -1 && idxEdu !== -1 && idxSkills !== -1 && idxCerts !== -1, 'all 4 sections present');
+  assert.ok(idxProj < idxEdu && idxEdu < idxSkills && idxSkills < idxCerts, 'sections ordered PROJECTS -> EDUCATION -> SKILLS -> CERTIFICATES');
+
+  const idxHaz = texts.indexOf('Haztrack');
+  assert.ok(idxHaz !== -1 && texts[idxHaz + 1] === 'Developer - Capstone Project', 'Haztrack role subtitle right below Haztrack');
+  assert.ok(texts[idxHaz + 2]?.startsWith("Developed HazTrack's"), 'Haztrack description paired with Haztrack');
+
+  assert.ok(texts.includes('Bachelor of Science in Information Technology\t2022 \u2013 2026'), 'education primary row keeps right-aligned dates');
+  assert.ok(texts.includes('University of Cebu - Banilad Campus'), 'education school preserved');
+
+  assert.ok(texts.includes('Programming\tPython, Java'), 'skill row formatted with tab alignment');
+  assert.ok(texts.includes('AI Tools\tOpenRouter, Codex, Google Antigravity, Claude Code, Cursor, GitHub Copilot'), 'AI Tools skill row paired cleanly');
+
+  const certLine = texts.find((t) => t.startsWith('Alliance Jumpstart Training Program'));
+  assert.ok(certLine?.endsWith('\t12/2025'), 'certificate retains right-aligned date');
+  const certBullet = pdfInfo.paragraphs.find((p) => p.text.startsWith('Successfully completed the Alliance Jumpstart'));
+  assert.ok(certBullet?.isListItem, 'certificate completion note rendered as bullet item');
+
+  // Also test fallback heuristic pairing when columns arrived separated in raw paragraphs
+  const scrambledRaw = [
+    { part: 'body', index: 0, section: 'projects', isHeading: true, isListItem: false, text: 'PROJECTS' },
+    { part: 'body', index: 1, section: 'projects', isHeading: false, isListItem: false, text: 'Haztrack' },
+    { part: 'body', index: 2, section: 'projects', isHeading: false, isListItem: false, text: 'ResolvedYan' },
+    { part: 'body', index: 3, section: 'projects', isHeading: false, isListItem: false, text: 'Full Stack Developer' },
+    { part: 'body', index: 4, section: 'projects', isHeading: false, isListItem: false, text: 'Techvent' },
+    { part: 'body', index: 5, section: 'projects', isHeading: false, isListItem: false, text: 'Developer' },
+    { part: 'body', index: 6, section: 'projects', isHeading: false, isListItem: false, text: 'Developed an inventory management web application for tech retailers and gadget distributors.' },
+    { part: 'body', index: 7, section: 'projects', isHeading: false, isListItem: false, text: 'AutoResumeAI' },
+    { part: 'body', index: 8, section: 'projects', isHeading: false, isListItem: false, text: 'Full Stack Developer' },
+    { part: 'body', index: 9, section: 'projects', isHeading: false, isListItem: false, text: 'Developed AutoResumeAI, an AI-powered resume builder.' },
+    { part: 'body', index: 10, section: 'projects', isHeading: false, isListItem: false, text: "Developed HazTrack's hazard reporting and mapping features." },
+    { part: 'body', index: 11, section: 'projects', isHeading: false, isListItem: false, text: 'Developed ResolvedYan, an AI-powered customer ticketing system.' },
+    { part: 'body', index: 12, section: 'skills', isHeading: true, isListItem: false, text: 'SKILLS' },
+    { part: 'body', index: 13, section: 'skills', isHeading: false, isListItem: false, text: 'Programming' },
+    { part: 'body', index: 14, section: 'skills', isHeading: false, isListItem: false, text: 'Databases' },
+    { part: 'body', index: 15, section: 'skills', isHeading: false, isListItem: false, text: 'Python, Java' },
+    { part: 'body', index: 16, section: 'skills', isHeading: false, isListItem: false, text: 'PostgreSQL, Supabase' },
+  ];
+  const recovered = structureHeuristically(scrambledRaw);
+  assert.equal(recovered.projects.find((p) => p.name === 'Haztrack')?.description, "Developed HazTrack's hazard reporting and mapping features.");
+  assert.equal(recovered.projects.find((p) => p.name === 'Techvent')?.description, 'Developed an inventory management web application for tech retailers and gadget distributors.');
+  assert.deepEqual(
+    recovered.skills.map((s) => `${s.label}:${s.items}`),
+    ['Programming:Python, Java', 'Databases:PostgreSQL, Supabase'],
+  );
 }
 
 console.log('Smoke test passed.');

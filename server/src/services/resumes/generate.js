@@ -171,13 +171,18 @@ function usableWidth(paper, t) {
   return PAPER[paper].width - t.margins.left - t.margins.right;
 }
 
+const hasContact = (c) => Boolean(has(c?.name) || has(c?.headline) || contactParts(c || {}).length || c?.links?.length);
+
 /* ---------------------------- header blocks ---------------------------- */
 
-function headerClassic(data, t, width) {
+function headerClassic(data, t, width, allowPlaceholder = false) {
   const c = data.contact;
-  const out = [
-    new Paragraph({ style: 'Title', alignment: AlignmentType.CENTER, children: [new TextRun({ text: c.name || 'Your Name' })] }),
-  ];
+  const out = [];
+  if (has(c.name) || allowPlaceholder) {
+    out.push(
+      new Paragraph({ style: 'Title', alignment: AlignmentType.CENTER, children: [new TextRun({ text: c.name || 'Your Name' })] }),
+    );
+  }
   if (has(c.headline)) {
     out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: [new TextRun({ text: c.headline, italics: true, color: t.muted })] }));
   }
@@ -188,46 +193,61 @@ function headerClassic(data, t, width) {
     if (parts.length) runs.push(new TextRun({ text: '  |  ', color: t.muted }));
     runs.push(...links);
   }
-  out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 60 }, children: runs }));
+  if (parts.length || links.length) {
+    out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 60 }, children: runs }));
+  }
   void width;
   return out;
 }
 
-function headerModern(data, t) {
+function headerModern(data, t, width, allowPlaceholder = false) {
   const c = data.contact;
-  const out = [new Paragraph({ style: 'Title', children: [new TextRun({ text: c.name || 'Your Name' })] })];
+  const out = [];
+  if (has(c.name) || allowPlaceholder) {
+    out.push(new Paragraph({ style: 'Title', children: [new TextRun({ text: c.name || 'Your Name' })] }));
+  }
   if (has(c.headline)) {
     out.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: c.headline, size: 24, color: t.muted })] }));
   }
-  const runs = [new TextRun({ text: contactParts(c).join('   \u00b7   '), size: 19, color: t.muted })];
+  const parts = contactParts(c);
+  const runs = [new TextRun({ text: parts.join('   \u00b7   '), size: 19, color: t.muted })];
   const links = linkRuns(c.links, 19, t.muted);
   if (links.length) {
-    if (contactParts(c).length) runs.push(new TextRun({ text: '   \u00b7   ', size: 19, color: t.muted }));
+    if (parts.length) runs.push(new TextRun({ text: '   \u00b7   ', size: 19, color: t.muted }));
     runs.push(...links);
   }
-  out.push(new Paragraph({ spacing: { after: 40 }, children: runs }));
+  if (parts.length || links.length) {
+    out.push(new Paragraph({ spacing: { after: 40 }, children: runs }));
+  }
+  void width;
   return out;
 }
 
-function headerCompact(data, t, width) {
+function headerCompact(data, t, width, allowPlaceholder = false) {
   const c = data.contact;
-  const out = [
-    new Paragraph({
-      style: 'Title',
-      tabStops: [{ type: TabStopType.RIGHT, position: width }],
-      children: [
-        new TextRun({ text: c.name || 'Your Name' }),
-        ...(has(c.headline) ? [tabRun(c.headline, { size: 20, color: t.muted })] : []),
-      ],
-    }),
-  ];
-  const runs = [new TextRun({ text: contactParts(c).join('  |  '), color: t.muted })];
+  const out = [];
+  if (has(c.name) || has(c.headline) || allowPlaceholder) {
+    out.push(
+      new Paragraph({
+        style: 'Title',
+        tabStops: [{ type: TabStopType.RIGHT, position: width }],
+        children: [
+          ...(has(c.name) || allowPlaceholder ? [new TextRun({ text: c.name || 'Your Name' })] : []),
+          ...(has(c.headline) ? [tabRun(c.headline, { size: 20, color: t.muted })] : []),
+        ],
+      }),
+    );
+  }
+  const parts = contactParts(c);
+  const runs = [new TextRun({ text: parts.join('  |  '), color: t.muted })];
   const links = linkRuns(c.links, t.size, t.muted);
   if (links.length) {
-    if (contactParts(c).length) runs.push(new TextRun({ text: '  |  ', color: t.muted }));
+    if (parts.length) runs.push(new TextRun({ text: '  |  ', color: t.muted }));
     runs.push(...links);
   }
-  out.push(new Paragraph({ spacing: { after: 20 }, children: runs }));
+  if (parts.length || links.length) {
+    out.push(new Paragraph({ spacing: { after: 20 }, children: runs }));
+  }
   return out;
 }
 
@@ -239,7 +259,7 @@ function entryClassic(line1Left, dates, line2, items, t, width, templateId) {
       style: 'EntryHeader',
       spacing: { before: 100, after: 0 },
       tabStops: [{ type: TabStopType.RIGHT, position: width }],
-      children: [new TextRun({ text: line1Left, bold: true }), ...(has(dates) ? [tabRun(dates)] : [])],
+      children: [new TextRun({ text: line1Left, bold: true }), ...(has(dates) ? [tabRun(dates, { italics: true })] : [])],
     }),
   ];
   if (has(line2)) {
@@ -287,80 +307,103 @@ function entryCompact(line1Left, dates, line2, items, t, width, templateId) {
 const ENTRY_BUILDERS = { classic: entryClassic, modern: entryModern, compact: entryCompact };
 const HEADER_BUILDERS = { classic: headerClassic, modern: headerModern, compact: headerCompact };
 
-function body(data, templateId, t, width) {
+const isRoleSubtitle = (text) =>
+  /(?:developer|engineer|manager|designer|analyst|intern|lead|architect|capstone|project|full\s*stack|front\s*end|back\s*end|programmer|qa|tester|researcher)/i.test(
+    text || '',
+  );
+
+function body(data, templateId, t, width, headingLabels = null) {
   const entry = ENTRY_BUILDERS[templateId];
-  const out = [...HEADER_BUILDERS[templateId](data, t, width)];
+  const headingText = (key, fallback) => (has(headingLabels?.[key]) ? headingLabels[key] : fallback);
+
+  const exp = data.experience.filter((e) => has(e.title) || has(e.company) || e.bullets.some(has));
+  const proj = data.projects.filter((p) => has(p.name) || has(p.description) || p.bullets.some(has));
+  const edu = data.education.filter((e) => has(e.school) || has(e.degree));
+  const skills = data.skills.filter((s) => has(s.items) || has(s.label));
+  const certs = data.certifications.filter((c) => has(c.name));
+  const additional = data.additional.filter((x) => has(x.title) && x.bullets.some(has));
+  const hasBodyContent = Boolean(has(data.summary) || exp.length || proj.length || edu.length || skills.length || certs.length || additional.length);
+
+  const out = hasContact(data.contact) || !hasBodyContent ? [...HEADER_BUILDERS[templateId](data, t, width, !hasBodyContent)] : [];
 
   if (has(data.summary)) {
-    out.push(sectionHeading(templateId === 'classic' ? 'Professional Summary' : 'Summary'));
+    out.push(sectionHeading(headingText('summary', templateId === 'classic' ? 'Professional Summary' : 'Summary')));
     out.push(new Paragraph({ spacing: { after: 40, line: templateId === 'compact' ? 252 : 264 }, children: [new TextRun({ text: data.summary })] }));
   }
 
-  const exp = data.experience.filter((e) => has(e.title) || has(e.company) || e.bullets.some(has));
   if (exp.length) {
-    out.push(sectionHeading('Experience'));
+    out.push(sectionHeading(headingText('experience', 'Experience')));
     for (const e of exp) {
-      const line2 = templateId === 'compact' ? join([e.company, e.location], ', ') : join([e.company, e.location], ', ');
+      const line2 = join([e.company, e.location], ', ');
       out.push(...entry(e.title || e.company, range(e.start, e.end), e.title ? line2 : e.location, e.bullets, t, width, templateId));
     }
   }
 
-  const proj = data.projects.filter((p) => has(p.name) || has(p.description) || p.bullets.some(has));
   if (proj.length) {
-    out.push(sectionHeading('Projects'));
+    out.push(sectionHeading(headingText('projects', 'Projects')));
     for (const p of proj) {
-      const sub = join([p.tech ? `Tech: ${p.tech}` : '', p.link], ' | ');
+      const techLabel = has(p.tech) ? (!isRoleSubtitle(p.tech) && /,/.test(p.tech) ? `Tech: ${p.tech}` : p.tech) : '';
+      const sub = join([techLabel, p.link], ' | ');
       out.push(...entry(p.name || 'Project', '', sub, [], t, width, templateId));
       if (has(p.description)) {
-        out.push(new Paragraph({ spacing: { after: 30 }, children: [new TextRun({ text: p.description })] }));
+        out.push(new Paragraph({ spacing: { after: 50 }, children: [new TextRun({ text: p.description })] }));
       }
       out.push(...bulletParas(p.bullets, t, templateId));
     }
   }
 
-  const edu = data.education.filter((e) => has(e.school) || has(e.degree));
   if (edu.length) {
-    out.push(sectionHeading('Education'));
+    out.push(sectionHeading(headingText('education', 'Education')));
     for (const e of edu) {
-      out.push(...entry(e.school || e.degree, range(e.start, e.end), e.school ? join([e.degree, e.location], ', ') : e.location, e.details, t, width, templateId));
+      const primary = has(e.degree) ? e.degree : e.school;
+      const secondary = has(e.degree) ? join([e.school, e.location], ', ') : e.location;
+      out.push(...entry(primary, range(e.start, e.end), secondary, e.details, t, width, templateId));
     }
   }
 
-  const skills = data.skills.filter((s) => has(s.items) || has(s.label));
   if (skills.length) {
-    out.push(sectionHeading('Skills'));
+    out.push(sectionHeading(headingText('skills', 'Skills')));
     for (const s of skills) {
       out.push(
         new Paragraph({
-          spacing: { after: templateId === 'compact' ? 10 : 40 },
-          children: [
-            ...(has(s.label) ? [new TextRun({ text: `${s.label}: `, bold: true, color: templateId === 'modern' ? t.accent : t.ink })] : []),
-            new TextRun({ text: s.items }),
-          ],
+          spacing: { after: templateId === 'compact' ? 15 : 40 },
+          tabStops: has(s.label) ? [{ type: TabStopType.LEFT, position: 2300 }] : undefined,
+          children: has(s.label)
+            ? [
+                new TextRun({ text: s.label, bold: true, color: templateId === 'modern' ? t.accent : t.ink }),
+                tabRun(s.items || ''),
+              ]
+            : [new TextRun({ text: s.items })],
         }),
       );
     }
   }
 
-  const certs = data.certifications.filter((c) => has(c.name));
   if (certs.length) {
-    out.push(sectionHeading('Certifications'));
+    out.push(sectionHeading(headingText('certifications', 'Certifications')));
     for (const c of certs) {
+      const isCertDetail =
+        has(c.issuer) &&
+        (c.issuer.length > 35 ||
+          /^(?:successfully|completed|earned|achieved|awarded|passed|finished)\b/i.test(c.issuer.trim()));
       out.push(
         new Paragraph({
-          spacing: { after: 30 },
+          spacing: { before: templateId === 'compact' ? 30 : 80, after: isCertDetail ? 20 : 40 },
           tabStops: [{ type: TabStopType.RIGHT, position: width }],
           children: [
             new TextRun({ text: c.name, bold: templateId !== 'compact' }),
-            ...(has(c.issuer) ? [new TextRun({ text: `, ${c.issuer}`, color: t.muted })] : []),
-            ...(has(c.date) ? [tabRun(c.date, { color: t.muted })] : []),
+            ...(!isCertDetail && has(c.issuer) ? [new TextRun({ text: `, ${c.issuer}`, color: t.muted })] : []),
+            ...(has(c.date) ? [tabRun(c.date, { italics: true, color: t.muted })] : []),
           ],
         }),
       );
+      if (isCertDetail) {
+        out.push(...bulletParas([c.issuer], t, templateId));
+      }
     }
   }
 
-  for (const a of data.additional.filter((x) => has(x.title) && x.bullets.some(has))) {
+  for (const a of additional) {
     out.push(sectionHeading(a.title));
     out.push(...bulletParas(a.bullets, t, templateId));
   }
@@ -371,7 +414,7 @@ function body(data, templateId, t, width) {
 /**
  * Generates a genuine .docx file from structured resume data using one of the built-in templates.
  */
-export async function generateResumeDocx(data, { template = 'classic', paper = 'letter' } = {}) {
+export async function generateResumeDocx(data, { template = 'classic', paper = 'letter', headingLabels = null } = {}) {
   const templateId = THEMES[template] ? template : 'classic';
   const paperId = PAPER[paper] ? paper : 'letter';
   const t = THEMES[templateId];
@@ -391,7 +434,7 @@ export async function generateResumeDocx(data, { template = 'classic', paper = '
             margin: { ...t.margins, header: 400, footer: 400 },
           },
         },
-        children: body(data, templateId, t, width),
+        children: body(data, templateId, t, width, headingLabels),
       },
     ],
   });
