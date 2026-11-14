@@ -497,13 +497,20 @@ function extractTextRunsFromContentStream(streamText, fontNameToCMap, fallbackCM
   let stack = [];
   let inArray = false;
   let arrayItems = [];
+  let ctmX = 0;
+  let ctmY = 0;
+  const ctmStack = [];
+  let syntheticY = 800;
+  let blockMovedY = false;
 
   const resolveCMap = () => (currentFont && fontNameToCMap.get(currentFont)) || fallbackCMap;
 
   const pushText = (text, advanceHint = 0) => {
     const clean = text.replace(/\u0000/g, '').replace(/[\r\n]+/g, ' ');
     if (!clean) return;
-    runs.push({ x: tx, y: ty, fontSize, text: clean });
+    const effX = ctmX + tx;
+    const effY = blockMovedY || ctmY !== 0 ? ctmY + ty : syntheticY;
+    runs.push({ x: effX, y: effY, fontSize, text: clean });
     tx += Math.max(clean.length * (fontSize * 0.45), advanceHint);
   };
 
@@ -529,12 +536,27 @@ function extractTextRunsFromContentStream(streamText, fontNameToCMap, fallbackCM
     }
 
     const op = tok.value;
-    if (op === 'BT') {
+    if (op === 'q') {
+      ctmStack.push({ x: ctmX, y: ctmY });
+    } else if (op === 'Q') {
+      const prev = ctmStack.pop();
+      if (prev) {
+        ctmX = prev.x;
+        ctmY = prev.y;
+      }
+    } else if (op === 'cm' && stack.length >= 6) {
+      const f = Number(stack[stack.length - 1]?.value);
+      const e = Number(stack[stack.length - 2]?.value);
+      if (Number.isFinite(e)) ctmX += e;
+      if (Number.isFinite(f)) ctmY += f;
+    } else if (op === 'BT') {
       inText = true;
       tx = 0;
       ty = 0;
       lineX = 0;
       lineY = 0;
+      syntheticY -= leading;
+      blockMovedY = false;
     } else if (op === 'ET') {
       inText = false;
     } else if (inText) {
@@ -550,6 +572,7 @@ function extractTextRunsFromContentStream(streamText, fontNameToCMap, fallbackCM
         const dy = stack[stack.length - 1]?.value || 0;
         const dx = stack[stack.length - 2]?.value || 0;
         if (op === 'TD' && dy !== 0) leading = Math.abs(dy);
+        if (dy !== 0) blockMovedY = true;
         lineX += dx;
         lineY += dy;
         tx = lineX;
@@ -560,16 +583,19 @@ function extractTextRunsFromContentStream(streamText, fontNameToCMap, fallbackCM
         const a = Math.abs(stack[stack.length - 6]?.value || 1);
         const d = Math.abs(stack[stack.length - 3]?.value || 1);
         if (a > 2 && d > 2 && fontSize <= 1.5) fontSize = Math.max(a, d);
+        if (f !== 0 || f !== lineY) blockMovedY = true;
         lineX = e;
         lineY = f;
         tx = e;
         ty = f;
       } else if (op === 'T*') {
+        blockMovedY = true;
         lineY -= leading;
         tx = lineX;
         ty = lineY;
       } else if ((op === 'Tj' || op === "'" || op === '"') && stack.length >= 1) {
         if (op === "'" || op === '"') {
+          blockMovedY = true;
           lineY -= leading;
           tx = lineX;
           ty = lineY;
@@ -605,6 +631,50 @@ function extractTextRunsFromContentStream(streamText, fontNameToCMap, fallbackCM
   }
 
   return runs;
+}
+
+function splitOversizedLine(line, maxLen = 450) {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.length <= maxLen) return trimmed ? [trimmed] : [];
+
+  const bulletParts = trimmed.split(/\s+(?=[\u2022\u25AA\u25CF\u00B7\u2023\u25E6]\s+)/);
+  const out = [];
+
+  for (const part of bulletParts) {
+    const cleanPart = part.trim();
+    if (!cleanPart) continue;
+    if (cleanPart.length <= maxLen) {
+      out.push(cleanPart);
+      continue;
+    }
+
+    const sentences = cleanPart.split(/(?<=[.!?])\s+(?=[A-Z])/);
+    let current = '';
+    for (const s of sentences) {
+      const sentence = s.trim();
+      if (!sentence) continue;
+      if (current && current.length + sentence.length + 1 <= maxLen) {
+        current += ` ${sentence}`;
+      } else {
+        if (current) out.push(current);
+        if (sentence.length <= maxLen) {
+          current = sentence;
+        } else {
+          let remaining = sentence;
+          while (remaining.length > maxLen) {
+            let cut = remaining.lastIndexOf(' ', maxLen);
+            if (cut < Math.floor(maxLen * 0.4)) cut = maxLen;
+            out.push(remaining.slice(0, cut).trim());
+            remaining = remaining.slice(cut).trim();
+          }
+          current = remaining;
+        }
+      }
+    }
+    if (current) out.push(current);
+  }
+
+  return out;
 }
 
 function groupRunsIntoLines(runs) {
@@ -647,7 +717,7 @@ function groupRunsIntoLines(runs) {
       .replace(/[^\x20-\x7E\u00A0-\u024F\u2010-\u2027\u2030-\u205E]/g, ' ')
       .replace(/[ \t]{2,}/g, '  ')
       .trim();
-    if (cleaned) lines.push(cleaned);
+    if (cleaned) lines.push(...splitOversizedLine(cleaned));
   }
   return lines;
 }
@@ -723,7 +793,11 @@ function linesToRawParagraphs(lines) {
     const text = rawLine.trim();
     if (!text) return;
 
-    const matched = matchSectionHeading(text);
+    const headingProbe =
+      text.length <= 48
+        ? text.replace(/^(?:\d+|[IVX]+)[.)]\s*/i, '').replace(/[:|\-\u2013\u2014]+$/, '').trim()
+        : '';
+    const matched = (headingProbe && matchSectionHeading(headingProbe)) || matchSectionHeading(text);
     const isListItem = BULLET_PREFIX_RE.test(text);
     let isHeading = false;
 
@@ -773,14 +847,31 @@ function ensureUnmappedLinesPreserved(rawParagraphs, resumeData) {
     if (p.section === 'header' && clean.length > 45 && !/@/.test(clean)) {
       headerBio.push(clean);
     } else if (p.section !== 'header') {
-      extraBullets.push(clean);
+      extraBullets.push(...splitOversizedLine(clean, 450));
     }
   }
 
   if (headerBio.length > 0 && !resumeData.summary) {
-    resumeData.summary = headerBio.join(' ');
+    const summaryParts = [];
+    let summaryLen = 0;
+    for (const piece of headerBio) {
+      if (summaryLen === 0) {
+        const clipped = piece.slice(0, 650);
+        summaryParts.push(clipped);
+        summaryLen += clipped.length;
+        if (piece.length > 650) {
+          extraBullets.push(...splitOversizedLine(piece.slice(650).trim(), 450));
+        }
+      } else if (summaryLen + piece.length + 1 <= 650) {
+        summaryParts.push(piece);
+        summaryLen += piece.length + 1;
+      } else {
+        extraBullets.push(...splitOversizedLine(piece, 450));
+      }
+    }
+    resumeData.summary = summaryParts.join(' ');
   } else if (headerBio.length > 0) {
-    extraBullets.unshift(...headerBio);
+    extraBullets.unshift(...headerBio.flatMap((piece) => splitOversizedLine(piece, 450)));
   }
 
   if (extraBullets.length > 0) {
@@ -789,7 +880,7 @@ function ensureUnmappedLinesPreserved(rawParagraphs, resumeData) {
       {
         id: `add_pdf_${Date.now().toString(36)}`,
         title: 'Additional Information',
-        bullets: extraBullets.slice(0, 30),
+        bullets: extraBullets.slice(0, 60),
       },
     ];
   }

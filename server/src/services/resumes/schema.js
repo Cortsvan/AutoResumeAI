@@ -1,7 +1,14 @@
 import { z } from 'zod';
 
-const str = (max = 500) => z.string().max(max).default('');
-const bullets = z.array(z.string().max(1200)).max(30).default([]);
+const str = (max = 500) =>
+  z
+    .string()
+    .transform((s) => s.slice(0, Math.max(max * 4, 4000)))
+    .default('');
+const bullets = z
+  .array(z.string().transform((s) => s.slice(0, 4000)))
+  .max(60)
+  .default([]);
 
 export const resumeDataSchema = z.object({
   contact: z
@@ -32,7 +39,7 @@ export const resumeDataSchema = z.object({
     .array(z.object({ id: str(60), name: str(250), issuer: str(250), date: str(80) }))
     .max(30)
     .default([]),
-  additional: z.array(z.object({ id: str(60), title: str(160), bullets })).max(12).default([]),
+  additional: z.array(z.object({ id: str(60), title: str(160), bullets })).max(25).default([]),
 });
 
 export const TEMPLATE_IDS = ['classic', 'modern', 'compact'];

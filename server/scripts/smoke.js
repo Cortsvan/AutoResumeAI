@@ -11,6 +11,7 @@ import { inspectPdfBuffer } from '../src/services/documents/pdf.js';
 import { generateResumeDocx } from '../src/services/resumes/generate.js';
 import { structureHeuristically } from '../src/services/resumes/structureResume.js';
 import { resumeDataSchema } from '../src/services/resumes/schema.js';
+import { chatRequestSchema } from '../src/validators/schemas.js';
 
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
 const run = (text, rpr = '') => `<w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ''}<w:t xml:space="preserve">${text}</w:t></w:r>`;
@@ -180,6 +181,42 @@ for (const template of ['classic', 'modern', 'compact']) {
   assert.ok(pdfInfo.paragraphs.some((p) => p.text.includes('Tested web applications')), 'pdf bullets mapped to docx');
   const pdfWorkingDocx = await openDocx(Buffer.from(pdfInfo.docx, 'base64'));
   assert.ok((await listParagraphs(pdfWorkingDocx)).length >= 3, 'pdf working docx readable');
+}
+
+// Long >2500-char PDF text stream splits cleanly & legacy long fields pass chatRequestSchema
+{
+  const longBioSentence = 'Designed automated QA suites and reliable microservices across cloud environments with detailed telemetry coverage. ';
+  const longLine = longBioSentence.repeat(26).trim(); // > 2800 chars
+  const streamBody = [
+    'BT /F1 16 Tf (John Smith) Tj ET',
+    'BT /F1 10 Tf (john@example.com) Tj ET',
+    `BT /F1 10 Tf (${longLine}) Tj ET`,
+  ].join('\n');
+  const pdfText = [
+    '%PDF-1.4',
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj',
+    `4 0 obj << /Length ${Buffer.byteLength(streamBody, 'latin1')} >>\nstream\n${streamBody}\nendstream\nendobj`,
+    '%%EOF',
+  ].join('\n');
+  const pdfInfo = await inspectPdfBuffer(Buffer.from(pdfText, 'latin1'));
+  assert.ok(pdfInfo.paragraphs.every((p) => p.text.length <= 650), 'long PDF stream split into bounded paragraphs');
+  const parsedChat = chatRequestSchema.parse({
+    message: 'Review resume',
+    context: {
+      resume: {
+        name: 'John Smith Resume',
+        kind: 'imported',
+        fields: [
+          ...pdfInfo.paragraphs.map((p) => ({ id: p.id, section: p.section, text: p.text })),
+          { id: 'body#99', section: 'summary', text: 'A'.repeat(3500) },
+        ],
+      },
+      resumeData: pdfInfo.resumeData,
+    },
+  });
+  assert.ok(parsedChat.context.resume.fields.length >= 2);
 }
 
 console.log('Smoke test passed.');

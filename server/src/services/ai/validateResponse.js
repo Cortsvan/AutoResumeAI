@@ -6,7 +6,7 @@ const rawSuggestion = z.object({
   targetId: z.string().min(1).max(80),
   kind: z.enum(['replace', 'insert_after']).default('replace'),
   section: z.string().max(80).optional().default(''),
-  proposed: z.string().min(1).max(3000),
+  proposed: z.string().min(1).max(12000),
   explanation: z.string().max(600).optional().default(''),
   confirm: z.array(z.string().max(300)).max(6).optional().default([]),
 });

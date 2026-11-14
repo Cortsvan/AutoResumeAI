@@ -124,7 +124,26 @@ export function structureHeuristically(paragraphs) {
   }
 
   data.contact = resumeDataSchema.shape.contact.parse(parseContact((bySection.get('header') || []).map((p) => p.text)));
-  data.summary = (bySection.get('summary') || []).map((p) => p.text.trim()).join(' ');
+  const summaryParas = (bySection.get('summary') || []).map((p) => p.text.trim()).filter(Boolean);
+  if (summaryParas.length > 1 && summaryParas.join(' ').length > 800) {
+    const kept = [];
+    const overflow = [];
+    let total = 0;
+    for (const sp of summaryParas) {
+      if (kept.length === 0 || total + sp.length + 1 <= 800) {
+        kept.push(sp);
+        total += sp.length + 1;
+      } else {
+        overflow.push(sp);
+      }
+    }
+    data.summary = kept.join(' ');
+    if (overflow.length) {
+      data.additional = [...(data.additional || []), { id: uid(), title: 'Summary Details', bullets: overflow }];
+    }
+  } else {
+    data.summary = summaryParas.join(' ');
+  }
   data.experience = parseEntries(bySection.get('experience') || [], 'experience');
   data.education = parseEntries(bySection.get('education') || [], 'education');
   data.projects = parseEntries(bySection.get('projects') || [], 'projects');
@@ -152,7 +171,10 @@ export function structureHeuristically(paragraphs) {
       extra.get(label).push(cleanBullet(p.text));
     }
   }
-  data.additional = [...extra.entries()].slice(0, 8).map(([title, bullets]) => ({ id: uid(), title, bullets }));
+  data.additional = [
+    ...(data.additional || []),
+    ...[...extra.entries()].slice(0, 8).map(([title, bullets]) => ({ id: uid(), title, bullets })),
+  ];
   return data;
 }
 

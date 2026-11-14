@@ -44,16 +44,23 @@ export const currentVersion = (resume) => resume.versions[resume.versions.length
 
 export function getFields(resume) {
   if (!resume) return [];
-  if (resume.kind === 'created') return flattenResumeFields(resume.resumeData);
-  return (resume.paragraphs || []).map((p) => ({
-    id: p.id,
-    section: p.section,
-    text: p.text,
-    isHeading: p.isHeading,
-    isListItem: p.isListItem,
-    editable: p.editable,
-    part: p.part,
-  }));
+  if (resume.kind === 'created') {
+    return flattenResumeFields(resume.resumeData).map((f) => ({
+      ...f,
+      text: String(f.text || '').slice(0, 16000),
+    }));
+  }
+  return (resume.paragraphs || [])
+    .filter((p) => p.text && String(p.text).trim())
+    .map((p) => ({
+      id: p.id,
+      section: p.section,
+      text: String(p.text || '').slice(0, 16000),
+      isHeading: p.isHeading,
+      isListItem: p.isListItem,
+      editable: p.editable,
+      part: p.part,
+    }));
 }
 
 export function exportFileName(resume) {

@@ -7,7 +7,7 @@ const { maxMessageChars, maxJobDescriptionChars } = config.limits;
 const fieldSchema = z.object({
   id: z.string().min(1).max(80),
   section: z.string().max(40).default('other'),
-  text: z.string().max(2000),
+  text: z.string().max(25000),
   isHeading: z.boolean().optional().default(false),
   isListItem: z.boolean().optional().default(false),
   editable: z.boolean().optional().default(true),
@@ -47,7 +47,7 @@ export const chatRequestSchema = z.object({
       jobDescription: z.string().max(maxJobDescriptionChars).nullable().default(null),
       jobTitle: z.string().max(160).nullable().default(null),
       pendingSuggestions: z
-        .array(z.object({ targetId: z.string().max(80), proposed: z.string().max(600) }))
+        .array(z.object({ targetId: z.string().max(80), proposed: z.string().max(12000) }))
         .max(40)
         .default([]),
       creating: z.boolean().default(false),
@@ -59,7 +59,7 @@ export const structureRequestSchema = z.object({
   paragraphs: z
     .array(
       z.object({
-        text: z.string().max(2000),
+        text: z.string().max(25000),
         section: z.string().max(40).default('other'),
         isHeading: z.boolean().default(false),
         isListItem: z.boolean().default(false),
@@ -99,8 +99,8 @@ export const applyRequestSchema = z.object({
         id: z.string().min(1).max(80),
         kind: z.enum(['replace', 'insert_after', 'delete']).default('replace'),
         paragraphId: z.string().min(1).max(80),
-        expectedText: z.string().min(1).max(3000),
-        newText: z.string().max(3000).default(''),
+        expectedText: z.string().min(1).max(25000),
+        newText: z.string().max(25000).default(''),
         style: editStyleSchema,
       }),
     )
