@@ -31,7 +31,7 @@ export function ChatPanel({
       title: 'Improve my existing resume',
       desc: 'Polish wording, strengthen action verbs, and remove repetitive phrasing.',
       icon: Sparkles,
-      action: 'Improve my existing resume. Review my bullet points and make them more concise and impactful while keeping my formatting intact.',
+      action: 'Improve my existing resume. Review my bullet points and make them more concise and impactful.',
     },
     {
       title: 'Tailor my resume to a specific job',
@@ -123,7 +123,7 @@ export function ChatPanel({
                 How would you like to work today?
               </h3>
               <p className="text-xs text-ink-soft max-w-md mx-auto leading-relaxed">
-                Upload your existing Word (.docx) resume to improve it while preserving its design,
+                Upload an existing Word (.docx) or PDF (.pdf) resume to refine it on the visual canvas,
                 or create a new one conversationally.
               </p>
             </div>
@@ -132,7 +132,7 @@ export function ChatPanel({
             {!activeResume && (
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <Button variant="primary" icon={FileText} onClick={onOpenUploadModal}>
-                  Upload DOCX Resume
+                  Upload Resume (DOCX / PDF)
                 </Button>
                 <Button variant="outline" icon={PlusCircle} onClick={onOpenCreateModal}>
                   Create from Scratch

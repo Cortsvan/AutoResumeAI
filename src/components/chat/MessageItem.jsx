@@ -125,7 +125,7 @@ export function MessageItem({ message, conversationId, onOpenCreateModal, onOpen
                   onClick={onOpenUploadModal}
                   className="text-xs !h-8"
                 >
-                  Upload DOCX Resume
+                  Upload Resume (DOCX / PDF)
                 </Button>
               )}
             </div>

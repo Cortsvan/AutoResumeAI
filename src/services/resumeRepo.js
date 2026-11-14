@@ -2,7 +2,7 @@ import { getState, getResume, patchResume, putResume, removeResumeRecord, update
 import { applyFieldEdits, emptyResumeData, flattenResumeFields } from '../features/resume-creation/model.js';
 import { api } from './api.js';
 import { db } from './db.js';
-import { base64ToBlob, downloadBlob, validateDocxFile } from '../utils/files.js';
+import { base64ToBlob, downloadBlob, DOCX_MIME, PDF_MIME, validateResumeFile } from '../utils/files.js';
 import { slugify } from '../utils/format.js';
 import { uid } from '../utils/ids.js';
 
@@ -104,29 +104,33 @@ function baseRecord(id, partial) {
 
 export async function importDocxFile(file) {
   const maxMb = getState().serverConfig?.limits?.maxUploadMb;
-  const problem = await validateDocxFile(file, maxMb ? maxMb * 1024 * 1024 : undefined);
+  const problem = await validateResumeFile(file, maxMb ? maxMb * 1024 * 1024 : undefined);
   if (problem) throw new Error(problem);
 
   const info = await api.inspectDocx(file);
   const id = uid('r');
   const originalBlobId = newBlobId(id);
   const workingBlobId = newBlobId(id);
+  const isPdf = info.sourceFormat === 'pdf' || /\.pdf$/i.test(file.name);
 
-  // The original upload and the working copy are stored separately; the original is never modified.
+  // Store original uploaded file separately; working copy is always an editable DOCX.
   const buffer = await file.arrayBuffer();
-  const type = file.type || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-  await saveBlob(originalBlobId, new Blob([buffer], { type }));
-  await saveBlob(workingBlobId, new Blob([buffer], { type }));
+  const origType = isPdf ? PDF_MIME : file.type || DOCX_MIME;
+  await saveBlob(originalBlobId, new Blob([buffer], { type: origType }));
+
+  const workingBlob = isPdf && info.docx ? base64ToBlob(info.docx, DOCX_MIME) : new Blob([buffer], { type: DOCX_MIME });
+  await saveBlob(workingBlobId, workingBlob);
 
   const record = baseRecord(id, {
-    name: file.name.replace(/\.docx$/i, ''),
+    name: file.name.replace(/\.(docx|pdf)$/i, ''),
     kind: 'imported',
-    source: { fileName: file.name, size: file.size },
+    source: { fileName: file.name, size: file.size, format: isPdf ? 'pdf' : 'docx' },
     originalBlobId,
-    versions: [{ id: uid('v'), label: 'Imported file (working copy)', blobId: workingBlobId, createdAt: Date.now(), kind: 'import', changeIds: [] }],
+    versions: [{ id: uid('v'), label: isPdf ? 'Imported PDF (editable canvas)' : 'Imported file (working copy)', blobId: workingBlobId, createdAt: Date.now(), kind: 'import', changeIds: [] }],
     paragraphs: info.paragraphs,
     features: info.features,
     notes: info.notes,
+    resumeData: info.resumeData || null,
   });
   return putResume(record);
 }
@@ -135,6 +139,7 @@ export async function createCreatedResume({ name = 'Untitled resume', data = emp
   const id = uid('r');
   const paperId = paper || getState().settings.paper || 'letter';
   const blob = await api.generateDocx(data, template, paperId);
+  const info = await api.inspectDocx(blob).catch(() => null);
   const blobId = newBlobId(id);
   await saveBlob(blobId, blob);
   const record = baseRecord(id, {
@@ -144,6 +149,9 @@ export async function createCreatedResume({ name = 'Untitled resume', data = emp
     template,
     paper: paperId,
     parentResumeId,
+    paragraphs: info?.paragraphs || null,
+    features: info?.features || null,
+    notes: info?.notes || [],
     versions: [{ id: uid('v'), label, blobId, createdAt: Date.now(), kind: 'create', changeIds: [], data, template, paper: paperId }],
   });
   return putResume(record);
@@ -245,12 +253,23 @@ export function applyEditsToResume(resumeId, edits, { label, source = 'ai' } = {
     let features = resume.features;
     let data = resume.resumeData;
 
-    if (resume.kind === 'imported') {
+    const isParagraphEdits =
+      resume.kind === 'imported' ||
+      edits.every((e) => /^(body|header\d*|footer\d*)#\d+$/.test(e.targetId || ''));
+
+    if (isParagraphEdits) {
       const blob = await loadBlob(currentVersion(resume).blobId);
       if (!blob) throw new Error('The working copy of this resume is missing.');
       const res = await api.applyEdits(
         blob,
-        edits.map((e) => ({ id: e.id, kind: e.kind, paragraphId: e.targetId, expectedText: e.original, newText: e.text })),
+        edits.map((e) => ({
+          id: e.id,
+          kind: e.kind || 'replace',
+          paragraphId: e.targetId,
+          expectedText: e.original,
+          newText: e.text ?? '',
+          ...(e.style ? { style: e.style } : {}),
+        })),
       );
       results = res.results;
       if (res.changed) {
@@ -264,6 +283,11 @@ export function applyEditsToResume(resumeId, edits, { label, source = 'ai' } = {
       if (r.results.some((x) => x.status === 'applied')) {
         data = r.data;
         newBlob = await api.generateDocx(data, resume.template, resume.paper);
+        const info = await api.inspectDocx(newBlob).catch(() => null);
+        if (info) {
+          paragraphs = info.paragraphs;
+          features = info.features;
+        }
       }
     }
 
@@ -320,6 +344,7 @@ export function updateCreatedResume(resumeId, { data, template, paper }) {
     const nextTemplate = template || resume.template;
     const nextPaper = paper || resume.paper;
     const blob = await api.generateDocx(nextData, nextTemplate, nextPaper);
+    const info = await api.inspectDocx(blob).catch(() => null);
     const blobId = newBlobId(resumeId);
     await saveBlob(blobId, blob);
 
@@ -336,7 +361,13 @@ export function updateCreatedResume(resumeId, { data, template, paper }) {
         { id: uid('v'), label: 'Manual edits', blobId, createdAt: Date.now(), kind: 'manual', changeIds: [], ...snapshot },
       ];
     }
-    patchResume(resumeId, { versions, resumeData: nextData, template: nextTemplate, paper: nextPaper });
+    patchResume(resumeId, {
+      versions,
+      resumeData: nextData,
+      template: nextTemplate,
+      paper: nextPaper,
+      ...(info ? { paragraphs: info.paragraphs, features: info.features, notes: info.notes } : {}),
+    });
   });
 }
 
@@ -346,6 +377,7 @@ export function applyResumeDataUpdate(resumeId, data, label) {
     const resume = getResume(resumeId);
     if (!resume || resume.kind !== 'created') return null;
     const blob = await api.generateDocx(data, resume.template, resume.paper);
+    const info = await api.inspectDocx(blob).catch(() => null);
     const blobId = newBlobId(resumeId);
     await saveBlob(blobId, blob);
     const versionId = uid('v');
@@ -354,9 +386,34 @@ export function applyResumeDataUpdate(resumeId, data, label) {
       ...fresh.versions,
       { id: versionId, label, blobId, createdAt: Date.now(), kind: 'chat', changeIds: [], data: structuredClone(data), template: resume.template, paper: resume.paper },
     ]);
-    patchResume(resumeId, { versions, resumeData: data });
+    patchResume(resumeId, {
+      versions,
+      resumeData: data,
+      ...(info ? { paragraphs: info.paragraphs, features: info.features, notes: info.notes } : {}),
+    });
     if (dropped.length) await dropBlobs(dropped.map((v) => v.blobId));
     return versionId;
+  });
+}
+
+/** Ensures paragraphs metadata is populated for older locally stored resumes. */
+export async function syncResumeParagraphs(resumeId) {
+  const resume = getResume(resumeId);
+  if (!resume || (resume.paragraphs && resume.paragraphs.length > 0)) return resume;
+  const blob = await loadBlob(currentVersion(resume).blobId);
+  if (!blob) return resume;
+  const info = await api.inspectDocx(blob).catch(() => null);
+  if (!info) return resume;
+  patchResume(resumeId, { paragraphs: info.paragraphs, features: info.features });
+  return getResume(resumeId);
+}
+
+/** Saves canvas-level visual design metadata (theme accent, font override, spacing). */
+export function updateResumeDesign(resumeId, designPatch) {
+  const resume = getResume(resumeId);
+  if (!resume) return;
+  patchResume(resumeId, {
+    canvasDesign: { ...(resume.canvasDesign || {}), ...designPatch },
   });
 }
 
@@ -373,15 +430,18 @@ export function undoLastVersion(resumeId) {
       versions,
       changes: resume.changes.filter((c) => c.versionId !== popped.id),
     };
-    if (resume.kind === 'created') {
+    if (resume.kind === 'created' && prev.data) {
       patch.resumeData = structuredClone(prev.data);
       patch.template = prev.template || resume.template;
       patch.paper = prev.paper || resume.paper;
-    } else {
-      const blob = await loadBlob(prev.blobId);
-      const info = await api.inspectDocx(blob);
-      patch.paragraphs = info.paragraphs;
-      patch.features = info.features;
+    }
+    const blob = await loadBlob(prev.blobId);
+    if (blob) {
+      const info = await api.inspectDocx(blob).catch(() => null);
+      if (info) {
+        patch.paragraphs = info.paragraphs;
+        patch.features = info.features;
+      }
     }
     patchResume(resumeId, patch);
     await dropBlobs([popped.blobId]);

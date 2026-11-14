@@ -53,7 +53,7 @@ export function TailorJobModal({ isOpen, onClose, activeResume, conversationId }
         // Send a kick-off message to the chat
         sendMessage(
           conversationId,
-          `I want to apply for this ${targetJobObj.title} position. Improve my resume to match the job requirements, emphasize my relevant projects, and preserve my current design.\n\nJob description:\n${targetJobObj.description}`,
+          `I want to apply for this ${targetJobObj.title} position. Improve my resume to match the job requirements and emphasize my relevant projects and skills.\n\nJob description:\n${targetJobObj.description}`,
         );
       }
 

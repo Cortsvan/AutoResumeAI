@@ -76,15 +76,32 @@ export const generateRequestSchema = z.object({
   paper: z.enum(['letter', 'a4']).default('letter'),
 });
 
+const editStyleSchema = z
+  .object({
+    bold: z.boolean().optional(),
+    italic: z.boolean().optional(),
+    underline: z.boolean().optional(),
+    uppercase: z.boolean().optional(),
+    color: z
+      .string()
+      .regex(/^#?[0-9a-fA-F]{6}$/)
+      .optional(),
+    fontSize: z.number().min(6).max(72).optional(),
+    font: z.string().min(1).max(80).optional(),
+    align: z.enum(['left', 'center', 'right', 'both']).optional(),
+  })
+  .optional();
+
 export const applyRequestSchema = z.object({
   edits: z
     .array(
       z.object({
         id: z.string().min(1).max(80),
-        kind: z.enum(['replace', 'insert_after']).default('replace'),
+        kind: z.enum(['replace', 'insert_after', 'delete']).default('replace'),
         paragraphId: z.string().min(1).max(80),
         expectedText: z.string().min(1).max(3000),
-        newText: z.string().max(3000),
+        newText: z.string().max(3000).default(''),
+        style: editStyleSchema,
       }),
     )
     .min(1)

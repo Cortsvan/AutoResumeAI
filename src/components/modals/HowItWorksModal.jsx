@@ -21,12 +21,12 @@ export function HowItWorksModal({ isOpen, onClose, onOpenUpload, onOpenCreate })
       isOpen={isOpen}
       onClose={onClose}
       title="How AutoResumeAI Works"
-      description="Improve your resume without losing your original design, fonts, or layout."
+      description="Upload DOCX or PDF resumes, review honest AI diffs, and edit visually on the canvas."
       size="lg"
       footer={
         <div className="flex items-center justify-between w-full">
           <span className="text-[11px] text-ink-muted">
-            Preserves your layout, fonts, margins, and tables 100%.
+            Supports DOCX & PDF uploads, visual editing, and DOCX/PDF export.
           </span>
           <div className="flex gap-2">
             <Button variant="secondary" onClick={onClose} size="sm">
@@ -42,7 +42,7 @@ export function HowItWorksModal({ isOpen, onClose, onOpenUpload, onOpenCreate })
                 size="sm"
                 icon={FileText}
               >
-                Upload Resume (.docx)
+                Upload Resume (.docx / .pdf)
               </Button>
             )}
           </div>
@@ -97,12 +97,12 @@ export function HowItWorksModal({ isOpen, onClose, onOpenUpload, onOpenCreate })
                     <span className="w-5 h-5 rounded bg-accent-soft text-accent text-[11px] font-bold flex items-center justify-center">
                       1
                     </span>
-                    Upload Your DOCX
+                    Upload DOCX or PDF
                   </span>
-                  <Badge variant="accent" size="xs">Safe Reading</Badge>
+                  <Badge variant="accent" size="xs">Safe Import</Badge>
                 </div>
                 <p className="text-ink-soft text-[11px] leading-relaxed">
-                  Upload your existing DOCX resume. We safely inspect its structure while keeping your original file untouched and protected.
+                  Upload a .docx or text-based .pdf resume. Your original file stays untouched while we prepare an editable working draft.
                 </p>
               </div>
 
@@ -142,19 +142,19 @@ export function HowItWorksModal({ isOpen, onClose, onOpenUpload, onOpenCreate })
                     <span className="w-5 h-5 rounded bg-accent-soft text-accent text-[11px] font-bold flex items-center justify-center">
                       4
                     </span>
-                    Download Ready DOCX
+                    Edit Canvas & Export
                   </span>
-                  <Badge variant="accent" size="xs">Pure DOCX</Badge>
+                  <Badge variant="accent" size="xs">DOCX & PDF</Badge>
                 </div>
                 <p className="text-ink-soft text-[11px] leading-relaxed">
-                  Only the approved words are updated. Your fonts, margins, and design stay identical. Download your updated DOCX instantly.
+                  Click any block to customize font, size, color, alignment, or add/reorder items, then download as DOCX or export as PDF.
                 </p>
               </div>
             </div>
 
             <div className="p-3 bg-sunken/40 rounded-lg border border-line text-[11px] text-ink-muted flex items-center justify-between">
-              <span>Works with DOCX files from any modern word processor.</span>
-              <span className="text-accent font-medium">No PDF conversion messes</span>
+              <span>Supports .docx, text-based .pdf, and screenshot references.</span>
+              <span className="text-accent font-medium">DOCX & PDF export</span>
             </div>
           </div>
         )}
@@ -202,11 +202,11 @@ export function HowItWorksModal({ isOpen, onClose, onOpenUpload, onOpenCreate })
           <div className="space-y-3 pt-1">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-3.5 bg-bad-soft/10 border border-bad/30 rounded-lg space-y-2">
-                <span className="font-semibold text-bad text-xs">Other AI Resume Tools</span>
+                <span className="font-semibold text-bad text-xs">Typical Resume Editors</span>
                 <ul className="space-y-1.5 text-[11px] text-ink-soft">
-                  <li>• Forces you into cookie-cutter templates</li>
-                  <li>• Destroys your custom fonts, margins, and tables</li>
-                  <li>• Blind rewrites with buzzwords you didn't ask for</li>
+                  <li>• Rigid form fields without live visual editing</li>
+                  <li>• Overwrites your resume blindly without diffs</li>
+                  <li>• Hard to tweak fonts, colors, or block order</li>
                   <li>• Risk of fabricated experience and fake metrics</li>
                 </ul>
               </div>
@@ -214,8 +214,8 @@ export function HowItWorksModal({ isOpen, onClose, onOpenUpload, onOpenCreate })
               <div className="p-3.5 bg-ok-soft/10 border border-ok/40 rounded-lg space-y-2">
                 <span className="font-semibold text-ok text-xs">AutoResumeAI</span>
                 <ul className="space-y-1.5 text-[11px] text-ink">
-                  <li>• Keeps your existing layout and design 100% intact</li>
-                  <li>• Edits your text directly inside your DOCX file</li>
+                  <li>• Canva-style visual canvas for text, fonts, colors & blocks</li>
+                  <li>• Supports both DOCX and PDF resume uploads</li>
                   <li>• Clear word-by-word diff highlights before applying</li>
                   <li>• 100% faithful to your actual work history</li>
                 </ul>

@@ -1,19 +1,30 @@
 export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const PDF_MIME = 'application/pdf';
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 /** Client-side pre-check. The server repeats and enforces all of this. */
-export async function validateDocxFile(file, maxBytes = MAX_UPLOAD_BYTES) {
+export async function validateResumeFile(file, maxBytes = MAX_UPLOAD_BYTES) {
   if (!file) return 'No file selected.';
-  if (!/\.docx$/i.test(file.name)) {
-    return 'Only .docx files are supported. Please save or export your resume as a .docx file and try again.';
+  const isDocx = /\.docx$/i.test(file.name);
+  const isPdf = /\.pdf$/i.test(file.name);
+  if (!isDocx && !isPdf) {
+    return 'Only .docx and .pdf files are supported. Please select a Word (.docx) or PDF (.pdf) file and try again.';
   }
   if (file.size === 0) return 'That file is empty.';
   if (file.size > maxBytes) return `That file is larger than ${Math.round(maxBytes / 1024 / 1024)} MB.`;
-  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-  const isZip = head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04;
-  if (!isZip) return 'This file does not look like a valid .docx document.';
+
+  if (isDocx) {
+    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    const isZip = head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04;
+    if (!isZip) return 'This file does not look like a valid .docx document.';
+  } else if (isPdf) {
+    const slice = await file.slice(0, 1024).text();
+    if (!slice.includes('%PDF-')) return 'This file does not look like a valid .pdf document.';
+  }
   return null;
 }
+
+export const validateDocxFile = validateResumeFile;
 
 export function base64ToBlob(base64, type = DOCX_MIME) {
   const bin = atob(base64);

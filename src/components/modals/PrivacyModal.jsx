@@ -69,7 +69,7 @@ export function PrivacyModal({ isOpen, onClose }) {
             }`}
           >
             <FileCheck className="w-3.5 h-3.5" />
-            DOCX File Safety
+            Document File Safety
           </button>
           <button
             onClick={() => setActiveTab('policy')}
@@ -192,8 +192,8 @@ export function PrivacyModal({ isOpen, onClose }) {
               </div>
 
               <p className="text-ink-soft text-[11px] leading-relaxed">
-                When you upload a DOCX resume, AutoResumeAI locks the original file into an untouched,
-                immutable record. All improvements and edits are created in separate working drafts.
+                When you upload a DOCX or PDF resume, AutoResumeAI locks the original file into an untouched,
+                immutable record. All improvements and visual canvas edits are created in separate working drafts.
               </p>
 
               <div className="space-y-2 bg-paper p-3 rounded-lg border border-line text-[11px]">
@@ -229,7 +229,7 @@ export function PrivacyModal({ isOpen, onClose }) {
                 <strong>Account Information:</strong> When you register for an account, we collect your first name, last name, email address, and authentication credentials through Supabase Auth.
               </p>
               <p>
-                <strong>Document Data:</strong> Uploaded DOCX resumes, extracted XML text, edits, and conversation logs are stored locally within your browser's IndexedDB storage.
+                <strong>Document Data:</strong> Uploaded DOCX and PDF resumes, extracted text, edits, and conversation logs are stored locally within your browser's IndexedDB storage.
               </p>
               <p>
                 <strong>Operational Telemetry:</strong> We maintain minimal server-side operational logs including daily request counts, token usage, and quota status to enforce usage tiers and spending caps. We do not store persistent copies of your resume documents on our backend servers.

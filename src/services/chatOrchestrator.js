@@ -211,7 +211,7 @@ export async function sendMessage(conversationId, text, attachedDocxFile = null,
     // If still no resume:
     if (!activeResume) {
       const replyContent =
-        "Welcome! To get started, please **upload your existing Word (.docx) resume**, attach a **screenshot** of your resume or details to include, or select **'Create a resume from scratch'**.\n\nOnce your resume is loaded, you can ask me to improve bullet points, tailor it to a target job description, or strengthen specific sections—all while preserving your original formatting.";
+        "Welcome! To get started, please **upload an existing Word (.docx) or PDF (.pdf) resume**, attach a **screenshot** of your resume or details to include, or select **'Create from Scratch'**.\n\nOnce your resume is loaded, you can edit blocks directly on the visual canvas—changing fonts, sizes, colors, and alignment like in Canva—or ask me to improve bullet points and tailor sections to a target job description.";
 
       appendMessage(conversationId, {
         role: 'assistant',
@@ -313,11 +313,11 @@ export async function sendMessage(conversationId, text, attachedDocxFile = null,
       let demoSuggestions = [];
 
       if (hasImages) {
-        demoReply = `I reviewed the ${attachedImages.length} screenshot(s) you attached.\n\n- **Extracted details:** Identified relevant career milestones, roles, and skills shown in the image(s).\n- **Preservation:** AutoResumeAI can transcribe these details into your resume without distorting your document structure.\n\nHere are suggestions generated from your reference:`;
+        demoReply = `I reviewed the ${attachedImages.length} screenshot(s) you attached.\n\n- **Extracted details:** Identified relevant career milestones, roles, and skills shown in the image(s).\n- **Localized edits:** AutoResumeAI can insert or update these details on your working draft without rewriting unrelated sections.\n\nHere are suggestions generated from your reference:`;
         demoSuggestions = generateDemoSuggestions(fields, jobTitle, jobDesc);
       } else if (/tailor|job|match|position|apply/i.test(userMessageText) || jobDesc) {
         const targetRole = jobTitle || 'Target Position';
-        demoReply = `I analyzed your resume against the requirements for **${targetRole}**.\n\n- **Identified strengths:** Relevant project work and foundational skills are already highlighted.\n- **Improvement areas:** Several bullet points use passive descriptions and could more assertively demonstrate specific competencies.\n- **Design preservation:** All edits below can be applied directly to a separate working copy of your DOCX without changing fonts or layout.`;
+        demoReply = `I analyzed your resume against the requirements for **${targetRole}**.\n\n- **Identified strengths:** Relevant project work and foundational skills are already highlighted.\n- **Improvement areas:** Several bullet points use passive descriptions and could more assertively demonstrate specific competencies.\n- **Working draft:** All edits below apply to an isolated working copy, leaving your original upload untouched.`;
 
         demoAnalysis = {
           summary: `Assessment for ${targetRole}`,
@@ -339,7 +339,7 @@ export async function sendMessage(conversationId, text, attachedDocxFile = null,
         demoSuggestions = generateDemoSuggestions(fields, jobTitle, jobDesc);
       } else {
         demoReply =
-          "I reviewed your resume to identify opportunities for stronger wording, active voice, and conciseness.\n\nHere are targeted improvements for your review. You can **accept**, **edit**, or **reject** each suggestion individually, and your original document design will be preserved.";
+          "I reviewed your resume to identify opportunities for stronger wording, active voice, and conciseness.\n\nHere are targeted improvements for your review. You can **accept**, **edit**, or **reject** each suggestion individually on your working draft.";
         demoSuggestions = generateDemoSuggestions(fields, null, null);
       }
 

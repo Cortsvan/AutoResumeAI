@@ -196,3 +196,184 @@ export function insertParagraphAfter(anchor, newTextRaw) {
   anchor.parentNode.insertBefore(clone, anchor.nextSibling);
   return { ok: true, changed: true, element: clone };
 }
+
+/**
+ * Deletes a paragraph element safely. Inside a table cell that contains only one paragraph,
+ * clears its text instead so the WordprocessingML cell remains valid.
+ */
+export function deleteParagraph(p) {
+  const parent = p?.parentNode;
+  if (!parent) return { ok: false, reason: 'Paragraph cannot be removed.' };
+  if (isW(parent, 'tc')) {
+    const cellParas = childElements(parent).filter((c) => isW(c, 'p'));
+    if (cellParas.length <= 1) {
+      const segs = paragraphSegments(p);
+      for (const s of segs) {
+        if (s.kind === 't') {
+          while (s.node.firstChild) s.node.removeChild(s.node.firstChild);
+        }
+      }
+      return { ok: true, changed: true };
+    }
+  }
+  parent.removeChild(p);
+  return { ok: true, changed: true };
+}
+
+const RPR_ORDER = [
+  'rStyle',
+  'rFonts',
+  'b',
+  'bCs',
+  'i',
+  'iCs',
+  'caps',
+  'smallCaps',
+  'strike',
+  'dstrike',
+  'outline',
+  'shadow',
+  'emboss',
+  'imprint',
+  'noProof',
+  'snapToGrid',
+  'vanish',
+  'webHidden',
+  'color',
+  'spacing',
+  'w',
+  'kern',
+  'position',
+  'sz',
+  'szCs',
+  'highlight',
+  'u',
+];
+
+function upsertRPrChild(rPr, doc, localName, configure) {
+  let el = childElements(rPr).find((c) => isW(c, localName));
+  if (!el) {
+    el = doc.createElementNS(NS.w, `w:${localName}`);
+    const idx = RPR_ORDER.indexOf(localName);
+    const anchor = childElements(rPr).find((c) => {
+      const cIdx = RPR_ORDER.indexOf(c.localName);
+      return cIdx !== -1 && idx !== -1 && cIdx > idx;
+    });
+    rPr.insertBefore(el, anchor || null);
+  }
+  configure(el);
+}
+
+function collectRuns(p) {
+  const runs = [];
+  const walk = (node) => {
+    for (const c of childElements(node)) {
+      if (isW(c, 'r')) runs.push(c);
+      else if (c.namespaceURI === NS.w && c.localName !== 'pPr' && c.localName !== 'txbxContent') walk(c);
+    }
+  };
+  walk(p);
+  return runs;
+}
+
+/**
+ * Applies visual formatting overrides (font, size, bold, italic, underline, uppercase, color, alignment)
+ * directly to a paragraph's OpenXML properties (`w:pPr` and `w:rPr`).
+ */
+export function applyParagraphStyle(p, style) {
+  if (!p || !style || typeof style !== 'object') return false;
+  const doc = p.ownerDocument;
+  let changed = false;
+
+  if (style.align) {
+    let pPr = childElements(p).find((c) => isW(c, 'pPr'));
+    if (!pPr) {
+      pPr = doc.createElementNS(NS.w, 'w:pPr');
+      p.insertBefore(pPr, p.firstChild);
+    }
+    let jc = childElements(pPr).find((c) => isW(c, 'jc'));
+    if (!jc) {
+      jc = doc.createElementNS(NS.w, 'w:jc');
+      pPr.appendChild(jc);
+    }
+    jc.setAttributeNS(NS.w, 'w:val', style.align);
+    changed = true;
+  }
+
+  const hasRunStyles =
+    style.bold !== undefined ||
+    style.italic !== undefined ||
+    style.underline !== undefined ||
+    style.uppercase !== undefined ||
+    style.color !== undefined ||
+    style.fontSize !== undefined ||
+    style.font !== undefined;
+
+  if (hasRunStyles) {
+    const runs = collectRuns(p);
+    for (const run of runs) {
+      let rPr = childElements(run).find((c) => isW(c, 'rPr'));
+      if (!rPr) {
+        rPr = doc.createElementNS(NS.w, 'w:rPr');
+        run.insertBefore(rPr, run.firstChild);
+      }
+
+      if (style.font) {
+        upsertRPrChild(rPr, doc, 'rFonts', (el) => {
+          el.setAttributeNS(NS.w, 'w:ascii', style.font);
+          el.setAttributeNS(NS.w, 'w:hAnsi', style.font);
+          el.setAttributeNS(NS.w, 'w:cs', style.font);
+        });
+        changed = true;
+      }
+
+      if (typeof style.bold === 'boolean') {
+        upsertRPrChild(rPr, doc, 'b', (el) => {
+          if (style.bold) el.removeAttributeNS(NS.w, 'val');
+          else el.setAttributeNS(NS.w, 'w:val', '0');
+        });
+        changed = true;
+      }
+
+      if (typeof style.italic === 'boolean') {
+        upsertRPrChild(rPr, doc, 'i', (el) => {
+          if (style.italic) el.removeAttributeNS(NS.w, 'val');
+          else el.setAttributeNS(NS.w, 'w:val', '0');
+        });
+        changed = true;
+      }
+
+      if (typeof style.uppercase === 'boolean') {
+        upsertRPrChild(rPr, doc, 'caps', (el) => {
+          if (style.uppercase) el.removeAttributeNS(NS.w, 'val');
+          else el.setAttributeNS(NS.w, 'w:val', '0');
+        });
+        changed = true;
+      }
+
+      if (style.color) {
+        const hex = style.color.replace(/^#/, '').toUpperCase();
+        upsertRPrChild(rPr, doc, 'color', (el) => {
+          el.setAttributeNS(NS.w, 'w:val', hex);
+        });
+        changed = true;
+      }
+
+      if (typeof style.fontSize === 'number' && Number.isFinite(style.fontSize)) {
+        const halfPts = String(Math.round(style.fontSize * 2));
+        upsertRPrChild(rPr, doc, 'sz', (el) => el.setAttributeNS(NS.w, 'w:val', halfPts));
+        upsertRPrChild(rPr, doc, 'szCs', (el) => el.setAttributeNS(NS.w, 'w:val', halfPts));
+        changed = true;
+      }
+
+      if (typeof style.underline === 'boolean') {
+        upsertRPrChild(rPr, doc, 'u', (el) => {
+          el.setAttributeNS(NS.w, 'w:val', style.underline ? 'single' : 'none');
+        });
+        changed = true;
+      }
+    }
+  }
+
+  return changed;
+}

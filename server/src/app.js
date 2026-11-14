@@ -12,10 +12,48 @@ import routes from './routes/index.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../../dist');
 
+const DEFAULT_VERCEL_PROJECT_PREFIXES = ['autoresumeai', 'auto-resume-ai', 'autoresume'];
+
+export function isAllowedOrigin(origin, allowedOrigins = config.clientOrigins) {
+  if (!origin || allowedOrigins.includes(origin)) return true;
+
+  let url;
+  try {
+    url = new URL(origin);
+  } catch {
+    return false;
+  }
+
+  if (url.protocol !== 'https:' || !url.hostname.endsWith('.vercel.app')) {
+    return false;
+  }
+
+  const sub = url.hostname.slice(0, -'.vercel.app'.length).toLowerCase();
+  if (!sub) return false;
+
+  const prefixes = new Set(DEFAULT_VERCEL_PROJECT_PREFIXES);
+  for (const entry of allowedOrigins) {
+    try {
+      const allowedUrl = new URL(entry);
+      if (allowedUrl.hostname.endsWith('.vercel.app')) {
+        const prefix = allowedUrl.hostname.slice(0, -'.vercel.app'.length).toLowerCase();
+        if (prefix) prefixes.add(prefix);
+      }
+    } catch {
+      // ignore non-URL entries
+    }
+  }
+
+  for (const prefix of prefixes) {
+    if (sub === prefix || sub.startsWith(`${prefix}-`)) return true;
+  }
+  return false;
+}
+
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  app.set('trust proxy', config.trustProxy);
 
   app.use(
     helmet({
@@ -25,6 +63,7 @@ export function createApp() {
           'img-src': ["'self'", 'data:', 'blob:'],
           'style-src': ["'self'", "'unsafe-inline'"],
           'font-src': ["'self'", 'data:'],
+          'frame-src': ["'self'", 'blob:'],
           'connect-src': ["'self'", 'https://*.supabase.co'],
           'upgrade-insecure-requests': null,
         },
@@ -35,11 +74,7 @@ export function createApp() {
   app.use(
     cors({
       origin(origin, cb) {
-        if (
-          !origin ||
-          config.clientOrigins.includes(origin) ||
-          origin.endsWith('.vercel.app')
-        ) {
+        if (isAllowedOrigin(origin, config.clientOrigins)) {
           return cb(null, true);
         }
         return cb(null, false);

@@ -1,8 +1,8 @@
 # AutoResumeAI
 
-**AutoResumeAI** is an intelligent, conversational resume studio that helps professionals elevate their resumes, tailor their experience to job descriptions, and create ATS-optimized resumes from scratch—**without compromising original typography, spacing, or document layout**.
+**AutoResumeAI** is an AI-assisted, visual resume studio that helps professionals refine existing `.docx` or `.pdf` resumes, tailor their experience to job descriptions, and create structured, ATS-friendly resumes from scratch with a Canva-style inline canvas editor.
 
-Unlike traditional tools that convert documents to lossy HTML or plain text, AutoResumeAI edits native **OpenXML packages (`.docx`)** at the character-run level, preserving margins, columns, custom fonts, tab-stops, and tables with pixel precision.
+Rather than guaranteeing pixel-identical desktop Word layout reproduction across every uploaded file, AutoResumeAI keeps your uploaded file stored separately in browser IndexedDB and works on an editable **OpenXML (`.docx`) working draft**—either extracted from your uploaded `.docx` or structured from text extracted out of an uploaded `.pdf`. You can edit text and typography directly on the visual page or apply AI suggestions card by card.
 
 ---
 
@@ -25,10 +25,10 @@ Unlike traditional tools that convert documents to lossy HTML or plain text, Aut
 
 ## Key Features
 
-1. **DOCX Preservation Pipeline**:
-   - Directly inspects and rewrites native OpenXML structures (`word/document.xml`, character runs, headers, footers).
-   - Replaces text within granular `<w:t>` character runs while keeping parent run styles (`<w:rPr>`), tabs (`<w:tab/>`), line breaks (`<w:br/>`), and table geometries intact.
-   - The user's original uploaded file is stored as an **immutable master copy**; all AI modifications occur on isolated working drafts.
+1. **DOCX & PDF Import Pipeline**:
+   - Inspects uploaded `.docx` packages (`word/document.xml`, character runs, headers, footers) and edits targeted `<w:t>` text runs and styling (`<w:rPr>`, `<w:pPr>`) on an isolated working copy.
+   - Extracts text from uploaded `.pdf` files (`FlateDecode`, `ASCIIHexDecode`, `ASCII85Decode`, `ObjStm`, `ToUnicode` CMaps) via a pure-Node parser (`pdf.js`), structures sections heuristically, and generates an editable `.docx` working draft for the visual canvas.
+   - The user's original uploaded `.docx` or `.pdf` file is stored separately in IndexedDB so it can always be downloaded or viewed unchanged; all edits occur on isolated working drafts.
 
 2. **Conversational AI Coaching & Suggestion Engine**:
    - Replaces passive verbs with high-impact action verbs and quantifies business accomplishments.
@@ -45,10 +45,10 @@ Unlike traditional tools that convert documents to lossy HTML or plain text, Aut
    - Generates clean, standard `.docx` files with accurate tab-stops, bullet hierarchies, and standard typography.
    - Flexible dual mode: interactive form builder or natural language conversational builder.
 
-5. **In-Browser Document Preview & Export**:
-   - Instant visual rendering of native `.docx` files directly in the browser via `docx-preview`.
-   - Full version history checkpoints with one-click undo/redo for all accepted edits.
-   - Export standard, genuine `.docx` files ready for direct employer submission or ATS scanning.
+5. **Canva-Style Visual Canvas & Export**:
+   - Live browser rendering of `.docx` working drafts via `docx-preview` alongside inline click-to-edit blocks.
+   - Top formatting bar (font family, font size, bold, italic, underline, uppercase, text color, alignment), collapsible Design drawer (global font, accent palette, template switching), and floating block controls (add below, duplicate, move up/down, AI polish, delete).
+   - Toggle between the editable working copy and the original uploaded `.docx` or `.pdf` viewer, undo/redo version checkpoints, and export `.docx` or print-to-PDF.
 ---
 
 ## Architecture & Tech Stack
@@ -74,7 +74,7 @@ AutoResumeAI/
 │   │   ├── middleware/           # Rate limiting, auth verification, quota guard, spending guard
 │   │   ├── services/
 │   │   │   ├── ai/               # OpenRouter / OpenAI / Anthropic clients & validation
-│   │   │   ├── documents/        # OpenXML DOM parsing, paragraph walker, run-level diff patcher
+│   │   │   ├── documents/        # OpenXML DOM parsing, PDF text/CMap extraction, paragraph patcher
 │   │   │   └── resumes/          # Template generator & ATS structure heuristics
 │   │   └── validators/           # Strict Zod payload validation schemas
 │   └── scripts/
@@ -171,7 +171,7 @@ Both **Terms of Service** and **Privacy Policy** are accessible directly in the 
 ### Privacy Safeguards
 - **Local-First Architecture**: Resumes, version checkpoints, drafts, and conversation histories are stored directly in the user's browser **IndexedDB** database. No resumes are stored in a persistent remote database.
 - **Account Data Isolation**: If multiple individuals share a computer or browser, signing into different accounts isolates the IndexedDB storage per user ID.
-- **Volatile In-Memory Processing**: When documents are uploaded for structure inspection or XML diffing, they are processed strictly in server RAM and immediately discarded. No user files are saved to server disks.
+- **Volatile In-Memory Processing**: When `.docx` or `.pdf` documents are uploaded for text/structure inspection or editing, they are processed strictly in server RAM and immediately discarded. No user files are saved to server disks.
 - **No Model Training**: Resume text transmitted to OpenRouter is processed under transient, zero-retention policies and is **never used to train public foundation models**.
 
 ---
@@ -374,8 +374,8 @@ This tests:
 
 ## Verification & Technical Boundaries
 
-- **Strictly DOCX**: PDF format conversion is intentionally excluded. Reverse-converting PDFs produces distorted columns, scrambled tabular data, and lost font metrics. By focusing exclusively on OpenXML DOCX, AutoResumeAI preserves exact typographic formatting.
-- **True Desktop Word Compatibility**: Browser previews via `docx-preview` display the document DOM, but Microsoft Word calculates local typography based on installed OS printer drivers and local font metrics. The exported `.docx` document is always the authoritative source of truth.
+- **DOCX & PDF Working Drafts**: Uploaded `.docx` files are patched in OpenXML at the paragraph/run level on a separate working copy, while uploaded `.pdf` files are parsed for text, structured into sections, and converted into an editable `.docx` working draft. Complex multi-column PDF graphics, scanned image-only PDFs without embedded text streams, and custom desktop Word features (such as SmartArt, floating shapes, or printer-driver pagination) will not look pixel-identical to the original file inside the browser editor, though your original `.docx` or `.pdf` remains viewable separately.
+- **Desktop Word vs. Browser Canvas**: Browser previews via `docx-preview` approximate document layout using HTML/CSS, whereas desktop Microsoft Word calculates pagination and wrapping using local OS fonts and printer metrics. Always review exported `.docx` or printed PDF output before sending applications.
 
 ---
 

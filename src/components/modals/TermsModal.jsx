@@ -82,7 +82,7 @@ export function TermsModal({ isOpen, onClose }) {
                     <CheckCircle2 className="w-3.5 h-3.5 text-ok" /> Complete File Ownership
                   </div>
                   <p className="text-ink-muted leading-relaxed">
-                    You own your resumes, job descriptions, and all edited documents. AutoResumeAI claims no copyright or proprietary rights over any text or DOCX files you import or generate.
+                    You own your resumes, job descriptions, and all edited documents. AutoResumeAI claims no copyright or proprietary rights over any text or DOCX/PDF files you import or export.
                   </p>
                 </div>
 
@@ -131,7 +131,7 @@ export function TermsModal({ isOpen, onClose }) {
             <section className="space-y-1">
               <h3 className="font-semibold text-ink text-xs">2. User Documents & Intellectual Property</h3>
               <p>
-                You retain all right, title, and interest in and to your original resume files, text entries, and personal career materials. We do not sell, rent, or claim ownership over any documents you process through the Service. Original uploaded DOCX files remain immutable in your browser's local storage.
+                You retain all right, title, and interest in and to your original resume files, text entries, and personal career materials. We do not sell, rent, or claim ownership over any documents you process through the Service. Original uploaded DOCX and PDF files remain immutable in your browser's local storage.
               </p>
             </section>
 

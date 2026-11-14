@@ -7,6 +7,7 @@ import JSZip from 'jszip';
 import { openDocx } from '../src/services/documents/package.js';
 import { listParagraphs, detectFeatures } from '../src/services/documents/inspect.js';
 import { applyEdits } from '../src/services/documents/apply.js';
+import { inspectPdfBuffer } from '../src/services/documents/pdf.js';
 import { generateResumeDocx } from '../src/services/resumes/generate.js';
 import { structureHeuristically } from '../src/services/resumes/structureResume.js';
 import { resumeDataSchema } from '../src/services/resumes/schema.js';
@@ -104,6 +105,81 @@ for (const template of ['classic', 'modern', 'compact']) {
   const structured = structureHeuristically(gp);
   assert.equal(structured.contact.name, 'Jane Doe');
   assert.ok(structured.experience.length >= 1, `${template} structure experience`);
+}
+
+// Canvas style edits + delete edit on DOCX
+{
+  const styleBuf = await buildSample();
+  const docxBefore = await openDocx(styleBuf);
+  const beforeParas = await listParagraphs(docxBefore);
+  const targetPara = beforeParas.find((p) => p.text.includes('EXPERIENCE'));
+  const deletePara = beforeParas.find((p) => p.text.includes('Tested'));
+  assert.ok(targetPara && deletePara, 'sample paragraphs for style/delete exist');
+
+  const styledResult = await applyEdits(styleBuf, [
+    {
+      id: 'style_1',
+      kind: 'replace',
+      paragraphId: targetPara.id,
+      expectedText: targetPara.text,
+      newText: 'WORK EXPERIENCE',
+      style: {
+        bold: true,
+        italic: true,
+        underline: true,
+        color: '#2563EB',
+        fontSize: 13,
+        font: 'Georgia',
+        align: 'center',
+      },
+    },
+    {
+      id: 'delete_1',
+      kind: 'delete',
+      paragraphId: deletePara.id,
+      expectedText: deletePara.text,
+      newText: '',
+    },
+  ]);
+
+  assert.equal(styledResult.results.find((r) => r.id === 'style_1').status, 'applied');
+  assert.equal(styledResult.results.find((r) => r.id === 'delete_1').status, 'applied');
+  assert.ok(styledResult.paragraphs.some((p) => p.text === 'WORK EXPERIENCE'), 'styled text updated');
+  assert.ok(!styledResult.paragraphs.some((p) => p.text.includes('reported bugs in Jira')), 'deleted paragraph removed');
+  const styledZip = await JSZip.loadAsync(styledResult.buffer);
+  const xml = await styledZip.file('word/document.xml').async('string');
+  assert.ok(xml.includes('w:color w:val="2563EB"'), 'styled color persisted in XML');
+  assert.ok(xml.includes('w:jc w:val="center"'), 'styled alignment persisted in XML');
+  assert.ok(xml.includes('Georgia'), 'styled font persisted in XML');
+}
+
+// PDF inspection -> structured resumeData + editable DOCX working copy
+{
+  const streamBody = [
+    'BT',
+    '/F1 16 Tf',
+    '1 0 0 1 72 720 Tm (Jane Doe) Tj',
+    '/F1 10 Tf',
+    '1 0 0 1 72 700 Tm (jane@example.com | github.com/janedoe) Tj',
+    '1 0 0 1 72 670 Tm (EXPERIENCE) Tj',
+    '1 0 0 1 72 650 Tm (QA Intern | 2023 - 2024) Tj',
+    '1 0 0 1 72 630 Tm (- Tested web applications and reported bugs in Jira.) Tj',
+    'ET',
+  ].join('\n');
+  const pdfText = [
+    '%PDF-1.4',
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj',
+    `4 0 obj << /Length ${Buffer.byteLength(streamBody, 'latin1')} >>\nstream\n${streamBody}\nendstream\nendobj`,
+    '%%EOF',
+  ].join('\n');
+  const pdfInfo = await inspectPdfBuffer(Buffer.from(pdfText, 'latin1'));
+  assert.equal(pdfInfo.sourceFormat, 'pdf');
+  assert.equal(pdfInfo.resumeData.contact.name, 'Jane Doe');
+  assert.ok(pdfInfo.paragraphs.some((p) => p.text.includes('Tested web applications')), 'pdf bullets mapped to docx');
+  const pdfWorkingDocx = await openDocx(Buffer.from(pdfInfo.docx, 'base64'));
+  assert.ok((await listParagraphs(pdfWorkingDocx)).length >= 3, 'pdf working docx readable');
 }
 
 console.log('Smoke test passed.');

@@ -186,7 +186,7 @@ export function Sidebar({
 
             {resumes.length === 0 ? (
               <div className="p-4 text-center text-xs text-ink-faint">
-                No resumes saved yet. Upload a .docx or create one.
+                No resumes saved yet. Upload a .docx or .pdf, or create one.
               </div>
             ) : (
               resumes.map((r) => {

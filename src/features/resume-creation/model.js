@@ -22,21 +22,21 @@ export const TEMPLATES = [
 export const MODES = [
   {
     id: 'preserve',
-    name: 'Preserve original design',
-    short: 'Preserve design',
-    description: 'Default. Edits only the text you approve, keeping fonts, layout, spacing and styles exactly as uploaded.',
+    name: 'Targeted edits',
+    short: 'Targeted edits',
+    description: 'Default. Updates only the paragraphs you approve while keeping surrounding document structure intact.',
   },
   {
     id: 'content',
-    name: 'Improve content only',
-    short: 'Content only',
-    description: 'Wording changes only. No new paragraphs are added, so the document structure stays as it is.',
+    name: 'Improve wording only',
+    short: 'Wording only',
+    description: 'Wording changes only. No new paragraphs are added, so your section layout stays the same.',
   },
   {
     id: 'redesign',
     name: 'Redesign resume',
     short: 'Redesign',
-    description: 'Moves your content into one of the built-in templates as a new copy. Your original is kept.',
+    description: 'Moves your content into one of the built-in templates as a new copy. Your original upload stays saved.',
   },
 ];
 
@@ -145,6 +145,7 @@ export function applyFieldEdits(data, edits) {
         let pos = same(list[at]) ? at : list.findIndex(same);
         if (pos >= 0) {
           if (edit.kind === 'insert_after') list.splice(pos + 1, 0, edit.text);
+          else if (edit.kind === 'delete') list.splice(pos, 1);
           else list[pos] = edit.text;
           status = 'applied';
         }

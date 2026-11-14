@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useStore, createConversation, setUi, getState } from '../app/store.js';
+import { useStore, createConversation, updateConversation, setUi } from '../app/store.js';
 import { Sidebar } from '../components/layout/Sidebar.jsx';
 import { ChatPanel } from '../components/chat/ChatPanel.jsx';
 import { DocxPreviewPanel } from '../components/preview/DocxPreviewPanel.jsx';
@@ -171,6 +171,7 @@ export function WorkspacePage() {
             >
               <DocxPreviewPanel
                 resume={currentResume}
+                conversationId={activeConversationId}
                 onOpenRedesignModal={handleOpenRedesign}
               />
             </div>

@@ -2,7 +2,7 @@ import { normalizeForCompare } from '../../../../shared/textDiff.js';
 import { getPart, markDirty, openDocx, saveDocx } from './package.js';
 import { enumerateParagraphs, paragraphProps, paragraphText } from './paragraphs.js';
 import { PARAGRAPH_ID_RE, describeFeatures, detectFeatures, listParagraphs, partNameOf } from './inspect.js';
-import { insertParagraphAfter, replaceParagraphText } from './textEdit.js';
+import { applyParagraphStyle, deleteParagraph, insertParagraphAfter, replaceParagraphText } from './textEdit.js';
 
 async function locate(docx, paragraphId, expectedText) {
   const m = PARAGRAPH_ID_RE.exec(paragraphId || '');
@@ -42,16 +42,25 @@ async function applyOne(docx, edit) {
     return { status: 'unsafe', message: 'This paragraph contains a Word field and was left untouched.' };
   }
 
+  if (edit.kind === 'delete') {
+    const res = deleteParagraph(entry.el);
+    if (!res.ok) return { status: 'unsafe', message: res.reason };
+    if (res.changed) markDirty(docx, partName);
+    return { status: 'applied' };
+  }
+
   if (edit.kind === 'insert_after') {
     const res = insertParagraphAfter(entry.el, edit.newText);
     if (!res.ok) return { status: 'unsafe', message: res.reason };
+    if (edit.style && res.element) applyParagraphStyle(res.element, edit.style);
     markDirty(docx, partName);
     return { status: 'applied' };
   }
 
   const res = replaceParagraphText(entry.el, edit.newText);
   if (!res.ok) return { status: 'unsafe', message: res.reason };
-  if (res.changed) markDirty(docx, partName);
+  const styleChanged = edit.style ? applyParagraphStyle(entry.el, edit.style) : false;
+  if (res.changed || styleChanged) markDirty(docx, partName);
   return { status: 'applied' };
 }
 

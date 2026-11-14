@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "AutoResumeAI - conversational resume studio that edits real DOCX files.",
+  "description": "AutoResumeAI - conversational AI resume studio and visual editor for DOCX and PDF resumes.",
   "workspaces": [
     "server"
   ],

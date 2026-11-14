@@ -35,6 +35,12 @@ export const config = {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
+  trustProxy:
+    process.env.TRUST_PROXY === 'false'
+      ? false
+      : process.env.TRUST_PROXY === 'true' || process.env.TRUST_PROXY === undefined
+        ? 1
+        : Number.parseInt(process.env.TRUST_PROXY, 10) || 1,
 
   limits: {
     maxUploadBytes: int('MAX_UPLOAD_MB', 5) * 1024 * 1024,

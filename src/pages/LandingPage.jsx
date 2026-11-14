@@ -124,18 +124,17 @@ export function LandingPage({
             </span>
             <span className="text-accent font-medium flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5" />
-              Pure DOCX Processing · Keep Your Original Design
+              DOCX & PDF Support · Interactive Visual Resume Canvas
             </span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-serif font-bold text-ink tracking-tight leading-[1.15]">
-            Improve your resume without losing its original design.
+            Tailor and edit your resume visually with AI.
           </h1>
 
           <p className="text-base sm:text-lg text-ink-soft max-w-2xl mx-auto leading-relaxed">
-            Upload your DOCX resume, describe the job you want, and let conversational
-            AI strengthen bullet points, tailor qualifications, and propose reviewable edits while
-            preserving your exact fonts, margins, tables, and layout.
+            Upload your DOCX or PDF resume, paste a target job posting, review honest AI suggestions
+            with word-level diffs, and customize fonts, colors, and blocks directly on a visual canvas.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3">
@@ -146,7 +145,7 @@ export function LandingPage({
               onClick={() => requireAuthAndNavigate(onStartImprove)}
               className="w-full sm:w-auto"
             >
-              Improve My Resume (.docx)
+              Upload Resume (.docx / .pdf)
             </Button>
 
             <Button
@@ -160,7 +159,7 @@ export function LandingPage({
           </div>
 
           <p className="text-xs text-ink-faint">
-            DOCX (.docx) files only · Free account required · Private in your browser
+            Supports DOCX & PDF uploads · Free account required · Stored privately in your browser
           </p>
         </div>
 
@@ -194,8 +193,7 @@ export function LandingPage({
                 {/* User message */}
                 <div className="bg-ink text-paper p-3 rounded-lg text-xs leading-relaxed max-w-md ml-auto">
                   I want to apply for this Junior QA Tester position. Improve my resume to match the
-                  requirements, emphasize my automated testing projects, and preserve my current
-                  design.
+                  requirements and emphasize my automated testing projects.
                 </div>
 
                 {/* Assistant message with reviewable suggestion */}
@@ -328,10 +326,11 @@ export function LandingPage({
             </div>
 
             <div className="space-y-1.5">
-              <h5 className="font-semibold text-ink">Why DOCX Only</h5>
+              <h5 className="font-semibold text-ink">Flexible DOCX & PDF Workflow</h5>
               <p>
-                Converting PDFs back and forth scrambles columns, floats tables, and loses custom fonts.
-                AutoResumeAI operates exclusively on standard DOCX documents so your layout stays pixel-perfect.
+                Upload either a Word (.docx) or text-based PDF (.pdf) resume. Edit text, typography,
+                colors, and blocks interactively on the visual canvas, switch templates when you want
+                a fresh layout, and export cleanly as DOCX or PDF.
               </p>
             </div>
           </div>

@@ -1,4 +1,4 @@
-import { DOCX_MIME } from '../utils/files.js';
+import { DOCX_MIME, PDF_MIME } from '../utils/files.js';
 import { getSessionToken } from './supabase.js';
 
 function getBaseUrl() {
@@ -74,7 +74,8 @@ export const api = {
       form: (() => {
         const form = new FormData();
         const name = fileOrBlob.name || 'resume.docx';
-        form.append('file', new Blob([fileOrBlob], { type: DOCX_MIME }), name);
+        const isPdf = /\.pdf$/i.test(name) || fileOrBlob.type === PDF_MIME;
+        form.append('file', new Blob([fileOrBlob], { type: isPdf ? PDF_MIME : DOCX_MIME }), name);
         return form;
       })(),
     }),

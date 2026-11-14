@@ -3,6 +3,7 @@ import { AppError } from '../utils/errors.js';
 import { config, isAiConfigured, isSupabaseConfigured } from '../config/index.js';
 import { openDocx } from '../services/documents/package.js';
 import { describeFeatures, detectFeatures, listParagraphs } from '../services/documents/inspect.js';
+import { inspectPdfBuffer, isPdfBuffer } from '../services/documents/pdf.js';
 import { applyEdits } from '../services/documents/apply.js';
 import { generateResumeDocx } from '../services/resumes/generate.js';
 import { structureResume } from '../services/resumes/structureResume.js';
@@ -57,6 +58,9 @@ export async function getConfig(req, res) {
   });
 }
 
+const activeChatRequestsByUser = new Map();
+const MAX_CONCURRENT_CHAT_PER_USER = 2;
+
 export async function chat(req, res) {
   if (!isAiConfigured()) {
     throw new AppError(503, 'AI_NOT_CONFIGURED', 'No AI provider is configured. The app is running in demo mode.');
@@ -69,48 +73,71 @@ export async function chat(req, res) {
 
   const body = parseBody(chatRequestSchema, req.body);
 
-  // Atomic reservation: checks global budget threshold ($4) & user daily quota (10/day)
-  const reservation = await reserveQuotaAndBudget({
-    userId: req.user.id,
-    estimatedCost: 0.005,
-  });
-
-  let result;
-  try {
-    result = await runChat(body);
-  } catch (err) {
-    // Release in-flight reservation on failure
-    await releaseReservedCost(reservation.reservedCost);
-    throw err;
+  const userId = req.user.id;
+  const priorInFlight = activeChatRequestsByUser.get(userId) || 0;
+  if (priorInFlight >= MAX_CONCURRENT_CHAT_PER_USER) {
+    throw new AppError(429, 'RATE_LIMITED', 'You already have AI requests in progress. Please wait a moment.');
   }
 
-  // Record actual usage and update quota
-  await finalizeAiUsage({
-    userId: req.user.id,
-    model: config.ai.model,
-    promptTokens: result.usage?.promptTokens || 0,
-    completionTokens: result.usage?.completionTokens || 0,
-    explicitCost: result.usage?.cost || null,
-    reservedCost: reservation.reservedCost,
-    requestType: 'chat',
-  });
+  activeChatRequestsByUser.set(userId, priorInFlight + 1);
+  try {
+    // Atomic reservation: checks global budget threshold ($4) & user daily quota (10/day)
+    const reservation = await reserveQuotaAndBudget({
+      userId,
+      estimatedCost: 0.005,
+    });
 
-  const isAdminUser = Boolean(reservation.isAdmin || req.user?.profile?.role === 'admin');
-  const isUnlimitedQuota = Boolean(reservation.isUnlimited || isAdminUser);
+    const isAdminUser = Boolean(reservation.isAdmin || req.user?.profile?.role === 'admin');
+    const isUnlimitedQuota = Boolean(reservation.isUnlimited || isAdminUser);
+    if (!isUnlimitedQuota && reservation.todayUsed + priorInFlight >= reservation.dailyLimit) {
+      await releaseReservedCost(reservation.reservedCost);
+      throw new AppError(429, 'QUOTA_EXHAUSTED', `Daily AI limit of ${reservation.dailyLimit} requests reached.`);
+    }
 
-  res.json({
-    ...result,
-    quota: {
-      dailyLimit: reservation.dailyLimit,
-      isUnlimited: isUnlimitedQuota,
-      isAdmin: isAdminUser,
-      todayUsed: reservation.todayUsed + 1,
-      remainingToday: isUnlimitedQuota ? null : Math.max(0, reservation.dailyLimit - (reservation.todayUsed + 1)),
-    },
-  });
+    let result;
+    try {
+      result = await runChat(body);
+    } catch (err) {
+      // Release in-flight reservation on failure
+      await releaseReservedCost(reservation.reservedCost);
+      throw err;
+    }
+
+    // Record actual usage and update quota
+    await finalizeAiUsage({
+      userId,
+      model: config.ai.model,
+      promptTokens: result.usage?.promptTokens || 0,
+      completionTokens: result.usage?.completionTokens || 0,
+      explicitCost: result.usage?.cost || null,
+      reservedCost: reservation.reservedCost,
+      requestType: 'chat',
+    });
+
+    res.json({
+      ...result,
+      quota: {
+        dailyLimit: reservation.dailyLimit,
+        isUnlimited: isUnlimitedQuota,
+        isAdmin: isAdminUser,
+        todayUsed: reservation.todayUsed + 1,
+        remainingToday: isUnlimitedQuota ? null : Math.max(0, reservation.dailyLimit - (reservation.todayUsed + 1)),
+      },
+    });
+  } finally {
+    const remaining = (activeChatRequestsByUser.get(userId) || 1) - 1;
+    if (remaining <= 0) activeChatRequestsByUser.delete(userId);
+    else activeChatRequestsByUser.set(userId, remaining);
+  }
 }
 
 export async function inspectDocument(req, res) {
+  const filename = String(req.file.originalname || '').toLowerCase();
+  if (filename.endsWith('.pdf') || isPdfBuffer(req.file.buffer)) {
+    const pdfResult = await inspectPdfBuffer(req.file.buffer);
+    return res.json(pdfResult);
+  }
+
   const docx = await openDocx(req.file.buffer);
   const [paragraphs, features] = await Promise.all([listParagraphs(docx), detectFeatures(docx)]);
   if (paragraphs.length > config.limits.maxParagraphs) {
@@ -119,7 +146,12 @@ export async function inspectDocument(req, res) {
   if (!paragraphs.some((p) => p.text.trim())) {
     throw new AppError(422, 'EMPTY_DOCX', 'This document does not contain any readable text.');
   }
-  res.json({ paragraphs, features, notes: describeFeatures(features) });
+  res.json({
+    paragraphs,
+    features: { ...features, sourceFormat: 'DOCX' },
+    notes: describeFeatures(features),
+    sourceFormat: 'docx',
+  });
 }
 
 export async function applyDocumentEdits(req, res) {

@@ -24,25 +24,25 @@ const PIPELINE_STEPS = [
   {
     id: 'ingest',
     number: '01',
-    title: 'Upload Your DOCX Resume',
-    badge: 'Zero Formatting Loss',
-    summary: 'Upload your existing DOCX resume. We read your file safely without touching your layout, fonts, or styling.',
+    title: 'Upload DOCX or PDF',
+    badge: 'Safe Working Copy',
+    summary: 'Upload your existing DOCX or text-based PDF resume. We extract your sections safely and create an editable working draft while keeping your original file saved.',
     details: [
-      'Works with DOCX files created in any word processor (Word, Google Docs, WPS, or LibreOffice).',
-      'Keeps your font choices, page margins, tables, and spacing exactly as you designed them.',
-      'Your original file is never changed; we always work on a safe copy.',
-      'No need to re-type your resume or copy-paste it into a new template.',
+      'Works with .docx files (Word, Google Docs, WPS, LibreOffice) and text-based .pdf resumes.',
+      'PDF uploads are parsed into structured sections and opened in an editable working document.',
+      'Your original upload is stored separately and never overwritten.',
+      'Or start fresh using built-in Classic, Modern, and Compact ATS templates.',
     ],
     previewBox: {
       title: 'What Happens Behind the Scenes',
-      badge: 'Safe Reading',
+      badge: 'Safe Import',
       items: [
-        { label: 'Layout & Margins', status: 'Preserved (100%)', ok: true },
-        { label: 'Font Styles & Sizes', status: 'Identical to original', ok: true },
-        { label: 'Tables & Columns', status: 'Kept in place', ok: true },
-        { label: 'Original File', status: 'Untouched & protected', ok: true },
+        { label: 'DOCX & PDF Files', status: 'Parsed into sections', ok: true },
+        { label: 'Working Draft', status: 'Editable on canvas', ok: true },
+        { label: 'Template Switching', status: 'Classic / Modern / Compact', ok: true },
+        { label: 'Original File', status: 'Saved untouched for reference', ok: true },
       ],
-      tip: 'Your original resume file remains completely safe and unchanged.',
+      tip: 'Your original uploaded file stays safely saved in your browser.',
     },
   },
   {
@@ -72,49 +72,49 @@ const PIPELINE_STEPS = [
   {
     id: 'diff',
     number: '03',
-    title: 'Review Every Change First',
+    title: 'Edit Visually & Review Diffs',
     badge: 'You Are in Control',
-    summary: 'See before-and-after suggestions with clear color highlights. You decide what gets added, edited, or rejected.',
+    summary: 'Review AI suggestions with clear color diffs, or click any block directly on the visual canvas to edit text, fonts, colors, alignment, and block order.',
     details: [
-      'Every suggestion is shown as a clear card right in your conversation.',
-      'Additions are highlighted in green, and removals are shown in red strikethrough.',
-      'Click Accept to apply an edit, Reject to skip it, or edit the text yourself.',
-      'You can undo any change at any time with a single click.',
+      'Every AI suggestion shows additions in green and removals in red strikethrough.',
+      'Click any text block on the page to change font family, size, color, bold/italic, or alignment.',
+      'Add new bullets, duplicate blocks, move items up/down, delete sections, or trigger AI Polish.',
+      'Full revision history with one-click undo at any time.',
     ],
     previewBox: {
-      title: 'Word-by-Word Comparison',
-      badge: 'Clear Highlights',
+      title: 'Canva-Style & Diff Controls',
+      badge: 'Full Control',
       items: [
-        { label: 'Removed Text', status: 'Red strikethrough', ok: false },
-        { label: 'New Better Text', status: 'Green highlight', ok: true },
-        { label: 'Approval Required', status: 'Nothing changes without you', ok: true },
+        { label: 'Word-by-Word Diffs', status: 'Accept, edit, or reject', ok: true },
+        { label: 'Visual Canvas Tools', status: 'Fonts, colors, alignment', ok: true },
+        { label: 'Block Controls', status: 'Add, reorder, delete, AI Polish', ok: true },
         { label: 'Undo Support', status: 'Revert anytime in one click', ok: true },
       ],
-      tip: 'Zero surprises. You inspect and approve every single edit.',
+      tip: 'Combine conversational AI suggestions with hands-on visual editing.',
     },
   },
   {
     id: 'inject',
     number: '04',
-    title: 'Download Your Ready DOCX',
-    badge: 'Instant Download',
-    summary: 'Your approved edits are saved directly into your DOCX resume. Preview it live in your browser and download immediately.',
+    title: 'Export DOCX or PDF',
+    badge: 'Ready to Apply',
+    summary: 'Save your changes and export a clean standard DOCX or print-ready PDF directly from the studio.',
     details: [
-      'Only the approved words are updated—all surrounding styling remains identical.',
-      'Preview your updated resume directly in your browser before downloading.',
-      'Downloads as a clean, standard DOCX ready for recruiter applicant tracking systems (ATS).',
-      'Create and save multiple tailored versions for different job applications.',
+      'Download a clean, standard .docx resume ready for Word and recruiter systems.',
+      'Export directly to PDF via the built-in print-to-PDF layout.',
+      'Switch templates anytime without retyping your experience.',
+      'Create and save separate tailored resume versions for different job applications.',
     ],
     previewBox: {
       title: 'Export Quality Check',
       badge: 'Ready to Send',
       items: [
-        { label: 'File Format', status: 'Clean standard DOCX', ok: true },
-        { label: 'ATS Compatibility', status: '100% recruiter friendly', ok: true },
-        { label: 'Visual Formatting', status: 'Matches original design', ok: true },
-        { label: 'Separate Versions', status: 'Saved for each job applied', ok: true },
+        { label: 'DOCX & PDF Export', status: 'Both formats included', ok: true },
+        { label: 'ATS Compatibility', status: 'Clean text & headings', ok: true },
+        { label: 'Version Checkpoints', status: 'Saved locally in browser', ok: true },
+        { label: 'Job Variants', status: 'Separate copies per role', ok: true },
       ],
-      tip: 'Your finished resume is ready to send to employers right away.',
+      tip: 'Your finished resume is ready to submit in Word or PDF format.',
     },
   },
 ];
@@ -174,7 +174,7 @@ export function HowItWorksSection({ onStartImprove, onStartCreate }) {
         <div className="text-center max-w-2xl mx-auto space-y-3">
           <Badge variant="accent" size="md" className="mx-auto gap-1.5 py-1 px-3">
             <Sparkles className="w-3.5 h-3.5 text-accent" />
-            <span>Simple & Layout-Safe</span>
+            <span>Interactive & Transparent</span>
           </Badge>
 
           <h2 className="text-3xl sm:text-4xl font-serif font-bold text-ink tracking-tight">
@@ -182,9 +182,8 @@ export function HowItWorksSection({ onStartImprove, onStartCreate }) {
           </h2>
 
           <p className="text-sm sm:text-base text-ink-soft leading-relaxed">
-            Unlike other AI resume tools that force you into generic templates, AutoResumeAI updates
-            the text directly inside your existing DOCX file. Your fonts, margins, bullet points,
-            and design stay exactly the way you made them.
+            Upload a DOCX or PDF resume, collaborate with an AI coach that shows exact word-level diffs,
+            and refine fonts, colors, text, and blocks directly on a visual canvas.
           </p>
         </div>
 
@@ -427,9 +426,9 @@ export function HowItWorksSection({ onStartImprove, onStartCreate }) {
             <div className="lg:col-span-5 bg-white border border-line rounded-xl p-5 shadow-panel space-y-3 text-[11px] select-none">
               <div className="flex items-center justify-between pb-2 border-b border-line text-ink-muted text-[10px]">
                 <span className="font-semibold text-ink uppercase tracking-wider">
-                  Live Resume Preview
+                  Live Resume Canvas
                 </span>
-                <span className="text-accent font-medium">Design Preserved</span>
+                <span className="text-accent font-medium">Interactive Editor</span>
               </div>
 
               <div className="space-y-2">
@@ -463,7 +462,7 @@ export function HowItWorksSection({ onStartImprove, onStartCreate }) {
               </div>
 
               <div className="pt-3 border-t border-line flex items-center justify-between text-[10px] text-ink-muted">
-                <span>Fonts & Margins Intact</span>
+                <span>Editable Text, Fonts & Blocks</span>
                 <Badge variant={currentBulletDecision === 'accepted' ? 'ok' : 'neutral'} size="xs">
                   {currentBulletDecision === 'accepted'
                     ? '✓ Updated'
@@ -483,7 +482,7 @@ export function HowItWorksSection({ onStartImprove, onStartCreate }) {
               Why AutoResumeAI is Different
             </h3>
             <p className="text-xs sm:text-sm text-ink-soft">
-              Most resume tools destroy your layout. Here is how AutoResumeAI protects your work.
+              Built for transparency, visual control, and honest career storytelling.
             </p>
           </div>
 
@@ -493,25 +492,25 @@ export function HowItWorksSection({ onStartImprove, onStartCreate }) {
               <div className="flex items-center justify-between">
                 <div className="font-semibold text-sm text-bad flex items-center gap-1.5">
                   <XCircle className="w-4 h-4 text-bad" />
-                  <span>Other AI Resume Builders</span>
+                  <span>Typical AI Rewriters</span>
                 </div>
                 <Badge variant="bad" size="xs">
-                  Risky
+                  Opaque
                 </Badge>
               </div>
 
               <ul className="space-y-3 text-xs text-ink-soft">
                 <li className="flex items-start gap-2">
                   <span className="text-bad font-bold">✕</span>
-                  <span><strong>Forces you into templates:</strong> Erases your existing formatting and dumps your resume into a generic layout everyone uses.</span>
+                  <span><strong>Static form inputs only:</strong> Forces you to hunt through nested forms instead of editing directly on the page.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-bad font-bold">✕</span>
-                  <span><strong>Scrambles formatting:</strong> Messes up your columns, bullet styles, margins, and custom fonts.</span>
+                  <span><strong>Blind rewrites:</strong> Replaces entire sections with generic AI buzzwords without showing exact changes.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-bad font-bold">✕</span>
-                  <span><strong>Blind rewrites:</strong> Replaces entire paragraphs with generic AI buzzwords without letting you review each word.</span>
+                  <span><strong>No visual control:</strong> Cannot tweak fonts, colors, alignment, or block order directly on the document.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-bad font-bold">✕</span>
@@ -528,40 +527,40 @@ export function HowItWorksSection({ onStartImprove, onStartCreate }) {
                   <span>AutoResumeAI</span>
                 </div>
                 <Badge variant="ok" size="xs">
-                  Safe & Honest
+                  Visual & Honest
                 </Badge>
               </div>
 
               <ul className="space-y-3 text-xs text-ink">
                 <li className="flex items-start gap-2">
                   <span className="text-ok font-bold">✓</span>
-                  <span><strong>100% Layout Kept:</strong> Works directly inside your DOCX file so your custom layout, fonts, and tables stay unchanged.</span>
+                  <span><strong>Canva-style visual canvas:</strong> Click any block to edit text, customize font, size, color, alignment, or reorder items directly.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-ok font-bold">✓</span>
-                  <span><strong>Word-by-word diffs:</strong> Shows exact additions in green and removals in red before anything is touched.</span>
+                  <span><strong>Word-by-word diffs:</strong> Shows exact additions in green and removals in red before applying any AI edit.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-ok font-bold">✓</span>
-                  <span><strong>Full control:</strong> Accept, reject, or tweak every suggestion yourself. Undo anytime in one click.</span>
+                  <span><strong>DOCX & PDF support:</strong> Upload .docx or .pdf resumes, switch templates anytime, and export as DOCX or PDF.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-ok font-bold">✓</span>
-                  <span><strong>Never fabricates:</strong> Strengthens your real background without making up fake employers or numbers.</span>
+                  <span><strong>Never fabricates:</strong> Strengthens your real background without inventing employers, credentials, or numbers.</span>
                 </li>
               </ul>
             </div>
           </div>
         </div>
 
-        {/* Multi-Vendor DOCX Support */}
+        {/* Multi-Format Support */}
         <div className="bg-paper border border-line rounded-xl p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-panel">
           <div className="space-y-1 text-center md:text-left">
             <h4 className="font-semibold text-sm text-ink">
-              Works with Any Standard DOCX Resume
+              Works with DOCX, PDF, and Screenshots
             </h4>
             <p className="text-xs text-ink-soft max-w-xl">
-              Compatible with DOCX files exported from any popular word processor:
+              Import resumes exported from any word processor or design tool:
             </p>
           </div>
 
@@ -570,13 +569,13 @@ export function HowItWorksSection({ onStartImprove, onStartCreate }) {
               Word (.docx)
             </span>
             <span className="px-3 py-1.5 rounded-lg bg-surface border border-line text-ink shadow-panel">
-              Google Docs (.docx)
+              PDF (.pdf)
             </span>
             <span className="px-3 py-1.5 rounded-lg bg-surface border border-line text-ink shadow-panel">
-              WPS Office (.docx)
+              Google Docs (.docx / .pdf)
             </span>
             <span className="px-3 py-1.5 rounded-lg bg-surface border border-line text-ink shadow-panel">
-              LibreOffice (.docx)
+              Screenshots (PNG / JPG)
             </span>
           </div>
         </div>
@@ -587,7 +586,7 @@ export function HowItWorksSection({ onStartImprove, onStartCreate }) {
             Ready to improve your resume?
           </h3>
           <p className="text-xs sm:text-sm text-ink-soft">
-            Sign in to access the studio, unlock 10 daily AI requests, and edit your DOCX files.
+            Sign in to access the studio, unlock 10 daily AI requests, and edit your DOCX or PDF resumes.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
@@ -598,7 +597,7 @@ export function HowItWorksSection({ onStartImprove, onStartCreate }) {
               onClick={onStartImprove}
               className="w-full sm:w-auto"
             >
-              Improve My DOCX Resume
+              Upload Resume (.docx / .pdf)
             </Button>
             <Button
               size="lg"

@@ -5,7 +5,7 @@ import { importDocxFile } from '../../services/resumeRepo.js';
 import { Button } from '../ui/Button.jsx';
 import { Badge } from '../ui/Badge.jsx';
 import { Paperclip, Image as ImageIcon, Send, X, FileText, Target, ShieldCheck, PlusCircle } from 'lucide-react';
-import { validateDocxFile } from '../../utils/files.js';
+import { validateResumeFile } from '../../utils/files.js';
 import { processScreenshotFile, extractImagesFromClipboard } from '../../utils/images.js';
 
 export function MessageComposer({
@@ -28,7 +28,7 @@ export function MessageComposer({
   const handleFileSelect = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const problem = await validateDocxFile(file);
+    const problem = await validateResumeFile(file);
     if (problem) {
       toast(problem, 'error');
       return;
@@ -152,7 +152,7 @@ export function MessageComposer({
                 className="text-[11px] text-accent hover:underline flex items-center gap-1 font-medium"
               >
                 <Paperclip className="w-3 h-3" />
-                Attach resume (.docx)
+                Attach resume (.docx / .pdf)
               </button>
               <span className="text-line-strong">•</span>
               <button
@@ -177,7 +177,7 @@ export function MessageComposer({
 
           <Badge variant="neutral" size="xs" className="gap-1 hidden sm:inline-flex">
             <ShieldCheck className="w-3 h-3 text-ok" />
-            <span>Preserve design</span>
+            <span>Working draft</span>
           </Badge>
         </div>
 
@@ -246,12 +246,12 @@ export function MessageComposer({
 
       {/* Input container */}
       <div className="relative flex items-end gap-2 bg-sunken/40 border border-line-strong rounded-lg p-2 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
-        {/* Hidden DOCX file input */}
+        {/* Hidden resume file input */}
         <input
           type="file"
           ref={fileInputRef}
           onChange={handleFileSelect}
-          accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"
           className="hidden"
         />
 
@@ -265,12 +265,12 @@ export function MessageComposer({
           className="hidden"
         />
 
-        {/* DOCX Attachment button */}
+        {/* Resume attachment button */}
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
           className="p-2 text-ink-soft hover:text-ink hover:bg-surface rounded transition-colors shrink-0"
-          title="Upload Word (.docx) resume"
+          title="Upload Word (.docx) or PDF (.pdf) resume"
           disabled={busy || isUploading}
         >
           <Paperclip className="w-4 h-4" />
@@ -302,7 +302,7 @@ export function MessageComposer({
           placeholder={
             activeResume
               ? "Ask a question, describe details, or paste/attach screenshots of your target resume..."
-              : "Ask a question, attach a .docx resume, or paste/attach a screenshot of your resume..."
+              : "Ask a question, attach a .docx or .pdf resume, or paste/attach a screenshot of your resume..."
           }
           className="flex-1 bg-transparent border-0 p-1 text-sm text-ink placeholder:text-ink-faint focus:outline-none resize-none max-h-40 leading-relaxed"
           disabled={busy || isUploading}
@@ -324,7 +324,7 @@ export function MessageComposer({
 
       <div className="flex items-center justify-between mt-1.5 px-1 text-[11px] text-ink-faint">
         <span>Paste screenshots with Ctrl+V · Press Enter to send</span>
-        <span>DOCX & image references supported</span>
+        <span>DOCX, PDF &amp; image references supported</span>
       </div>
     </div>
   );

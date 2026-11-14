@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { deflateSync } from 'node:zlib';
 import JSZip from 'jszip';
 import { openDocx } from '../src/services/documents/package.js';
+import { inspectPdfBuffer } from '../src/services/documents/pdf.js';
+import { isAllowedOrigin } from '../src/app.js';
 import { estimateCost } from '../src/services/ai/budgetGuard.js';
 import { adminUpdateUserSchema, adminUpdateBudgetSchema } from '../src/validators/schemas.js';
 
@@ -202,6 +205,37 @@ async function main() {
       total_budget_usd: -10, // negative budget
     });
     assert.ok(!invalid.success);
+  });
+
+  // Test 9: PDF decompression bomb & excessive filter chain guards
+  await runAsyncTest('Rejects PDF with FlateDecode decompression bomb (> 10 MB)', async () => {
+    const bigZeroes = Buffer.alloc(12 * 1024 * 1024, 0);
+    const compressed = deflateSync(bigZeroes);
+    const header = Buffer.from(
+      `%PDF-1.4\n1 0 obj << /Length ${compressed.length} /Filter /FlateDecode >>\nstream\n`,
+      'latin1',
+    );
+    const footer = Buffer.from('\nendstream\nendobj\n%%EOF', 'latin1');
+    const bombPdf = Buffer.concat([header, compressed, footer]);
+    await assert.rejects(() => inspectPdfBuffer(bombPdf), /exceeds safe decompression limits/);
+  });
+
+  await runAsyncTest('Rejects PDF with excessive chained compression filters', async () => {
+    const chainedPdf = Buffer.from(
+      '%PDF-1.4\n1 0 obj << /Length 4 /Filter [/FlateDecode /FlateDecode /FlateDecode /FlateDecode] >>\nstream\ntest\nendstream\nendobj\n%%EOF',
+      'latin1',
+    );
+    await assert.rejects(() => inspectPdfBuffer(chainedPdf), /exceeds safe decompression limits/);
+  });
+
+  // Test 10: CORS origin matcher allows project URLs & rejects arbitrary third-party Vercel domains
+  runTest('CORS origin check blocks arbitrary *.vercel.app domains while allowing project previews', () => {
+    const configured = ['http://localhost:5173', 'https://my-resume-studio.vercel.app'];
+    assert.equal(isAllowedOrigin('http://localhost:5173', configured), true);
+    assert.equal(isAllowedOrigin('https://my-resume-studio-git-main.vercel.app', configured), true);
+    assert.equal(isAllowedOrigin('https://autoresumeai-preview.vercel.app', configured), true);
+    assert.equal(isAllowedOrigin('https://evil-attacker.vercel.app', configured), false);
+    assert.equal(isAllowedOrigin('https://evil.example.com', configured), false);
   });
 
   console.log(`\n🎉 All ${passedTests} security audit checks passed successfully!`);

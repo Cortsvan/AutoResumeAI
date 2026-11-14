@@ -3,6 +3,6 @@
  */
 export const brand = {
   name: import.meta.env.VITE_APP_NAME || 'AutoResumeAI',
-  tagline: 'Improve your resume without losing its design.',
+  tagline: 'Tailor, visually edit, and export your resume with AI.',
   fileCreator: 'AutoResumeAI',
 };
