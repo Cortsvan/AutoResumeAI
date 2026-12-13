@@ -196,7 +196,7 @@ VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-supabase-publishable-anon-key
 
 # API Server URL (leave empty for same-origin, or set for custom backend)
-# IMPORTANT: Remote hosts (like Railway) must include https://
+# IMPORTANT: Remote hosts (like render) must include https://
 VITE_API_BASE_URL=http://localhost:8787
 ```
 
@@ -287,16 +287,16 @@ npm run dev:web
 
 ## Production Deployment
 
-### Option 1: Frontend on Vercel + Backend on Railway (Recommended)
+### Option 1: Frontend on Vercel + Backend on render (Recommended)
 
-This split architecture gives you instant global CDN delivery for the React app on Vercel with a resilient, persistent Node.js environment for OpenXML document processing and OpenRouter API calls on Railway.
+This split architecture gives you instant global CDN delivery for the React app on Vercel with a resilient, persistent Node.js environment for OpenXML document processing and OpenRouter API calls on render.
 
-#### 1. Deploy the Backend to Railway
+#### 1. Deploy the Backend to render
 1. Push your repository to GitHub.
-2. In Railway, click **New Project** > **Deploy from GitHub repo**.
+2. In render, click **New Project** > **Deploy from GitHub repo**.
 3. Set the **Root Directory** to `server` (or leave root with start command `npm start --workspace server`).
-4. In Railway **Variables**, configure:
-   - `PORT`: `8787` (or Railway default)
+4. In render **Variables**, configure:
+   - `PORT`: `8787` (or render default)
    - `NODE_ENV`: `production`
    - `CLIENT_ORIGIN`: `https://your-app.vercel.app` *(your Vercel production domain)*
    - `OPENROUTER_API_KEY`: `your_openrouter_api_key`
@@ -306,7 +306,7 @@ This split architecture gives you instant global CDN delivery for the React app 
    - `GLOBAL_BUDGET_USD`: `5.00`
    - `GLOBAL_THRESHOLD_USD`: `4.00`
    - `GLOBAL_RESERVED_USD`: `1.00`
-5. Note your public Railway domain: `https://your-backend.up.railway.app`.
+5. Note your public render domain: `https://your-backend.up.render.app`.
 
 #### 2. Deploy the Frontend to Vercel
 1. In Vercel, click **Add New...** > **Project** and import your GitHub repository.
@@ -318,7 +318,7 @@ This split architecture gives you instant global CDN delivery for the React app 
 3. In **Environment Variables**, add:
    - `VITE_SUPABASE_URL`: `https://your-project.supabase.co`
    - `VITE_SUPABASE_ANON_KEY`: `your-supabase-publishable-anon-key`
-   - `VITE_API_BASE_URL`: `https://your-backend.up.railway.app` *(must include `https://`, no trailing slash)*
+   - `VITE_API_BASE_URL`: `https://your-backend.up.render.app` *(must include `https://`, no trailing slash)*
 4. Click **Deploy**.
 
 ---
