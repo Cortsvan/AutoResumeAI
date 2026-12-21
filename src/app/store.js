@@ -1,6 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { db, switchUserDb } from '../services/db.js';
-import { supabase, isSupabaseConfigured, fetchCurrentProfile } from '../services/supabase.js';
+import {
+  supabase,
+  isSupabaseConfigured,
+  fetchCurrentProfile,
+  setRememberMePreference,
+  setRememberedEmail,
+} from '../services/supabase.js';
 import { uid } from '../utils/ids.js';
 
 export const DEFAULT_SETTINGS = {
@@ -136,13 +142,16 @@ export function updateQuota(quotaPatch) {
   });
 }
 
-export async function signIn(email, password) {
+export async function signIn(email, password, rememberMe = true) {
   if (!supabase) throw new Error('Supabase is not configured.');
+  const cleanEmail = email.trim();
+  setRememberMePreference(Boolean(rememberMe));
   const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim(),
+    email: cleanEmail,
     password,
   });
   if (error) throw error;
+  setRememberedEmail(rememberMe ? cleanEmail : '');
   return data;
 }
 
@@ -184,7 +193,7 @@ export async function updateUserPassword(newPassword) {
 
 export async function signOut() {
   if (supabase) {
-    await supabase.auth.signOut().catch(() => {});
+    await supabase.auth.signOut().catch(() => { });
   }
   await switchUserDb(null);
   const { conversations, resumes, settings } = await db.loadAll();
@@ -236,12 +245,12 @@ export async function initStore() {
         session: initialSession,
         quota: initialProfile
           ? {
-              dailyLimit: initialProfile.daily_limit,
-              isUnlimited: Boolean(initialProfile.is_unlimited || initialProfile.role === 'admin'),
-              isAdmin: initialProfile.role === 'admin',
-              todayUsed: initialProfile.todayUsed,
-              remainingToday: initialProfile.remainingToday,
-            }
+            dailyLimit: initialProfile.daily_limit,
+            isUnlimited: Boolean(initialProfile.is_unlimited || initialProfile.role === 'admin'),
+            isAdmin: initialProfile.role === 'admin',
+            todayUsed: initialProfile.todayUsed,
+            remainingToday: initialProfile.remainingToday,
+          }
           : null,
         loading: false,
         isSupabaseConfigured,
@@ -290,12 +299,12 @@ export async function initStore() {
             session,
             quota: profile
               ? {
-                  dailyLimit: profile.daily_limit,
-                  isUnlimited: Boolean(profile.is_unlimited || profile.role === 'admin'),
-                  isAdmin: profile.role === 'admin',
-                  todayUsed: profile.todayUsed,
-                  remainingToday: profile.remainingToday,
-                }
+                dailyLimit: profile.daily_limit,
+                isUnlimited: Boolean(profile.is_unlimited || profile.role === 'admin'),
+                isAdmin: profile.role === 'admin',
+                todayUsed: profile.todayUsed,
+                remainingToday: profile.remainingToday,
+              }
               : null,
             loading: false,
             isSupabaseConfigured,

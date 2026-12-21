@@ -110,6 +110,8 @@ export function WorkspacePage() {
           onOpenRedesignModal={handleOpenRedesign}
           onOpenHowItWorks={() => setHowItWorksOpen(true)}
           onOpenPrivacy={() => setPrivacyOpen(true)}
+          onOpenTerms={() => setTermsOpen(true)}
+          onOpenContact={() => openContact('General Question')}
         />
       </div>
 

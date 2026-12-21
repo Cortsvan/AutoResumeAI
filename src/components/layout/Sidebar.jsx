@@ -20,6 +20,7 @@ import {
   User,
   LogIn,
   LogOut,
+  Mail,
   Shield,
   Infinity as InfinityIcon,
 } from 'lucide-react';
@@ -35,6 +36,8 @@ export function Sidebar({
   onOpenRedesignModal,
   onOpenHowItWorks,
   onOpenPrivacy,
+  onOpenTerms,
+  onOpenContact,
 }) {
   const conversations = useStore((s) => s.conversations);
   const resumes = useStore((s) => s.resumes);
@@ -419,6 +422,41 @@ export function Sidebar({
             </Button>
           </div>
         </div>
+
+        {(onOpenContact || onOpenPrivacy || onOpenTerms) && (
+          <div className="pt-2 border-t border-line/70 flex items-center justify-between gap-2 text-[10.5px] text-ink-muted">
+            {onOpenContact && (
+              <button
+                type="button"
+                onClick={onOpenContact}
+                className="inline-flex items-center gap-1.5 font-medium text-accent hover:underline cursor-pointer"
+              >
+                <Mail className="w-3 h-3" />
+                <span>Contact Me</span>
+              </button>
+            )}
+            <div className="flex items-center gap-2.5 ml-auto">
+              {onOpenTerms && (
+                <button
+                  type="button"
+                  onClick={onOpenTerms}
+                  className="hover:text-ink transition-colors cursor-pointer"
+                >
+                  Terms
+                </button>
+              )}
+              {onOpenPrivacy && (
+                <button
+                  type="button"
+                  onClick={onOpenPrivacy}
+                  className="hover:text-ink transition-colors cursor-pointer"
+                >
+                  Privacy
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </aside>
   );

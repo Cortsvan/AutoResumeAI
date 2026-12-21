@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { TermsModal } from './TermsModal.jsx';
 import { PrivacyModal } from './PrivacyModal.jsx';
+import { getRememberMePreference, getRememberedEmail } from '../../services/supabase.js';
 
 export function AuthModal() {
   const isOpen = useStore((s) => s.ui.authModalOpen);
@@ -44,13 +45,24 @@ export function AuthModal() {
   const [showTerms, setShowTerms] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [rememberMe, setRememberMe] = useState(() => getRememberMePreference());
 
   useEffect(() => {
+    const nextMode = authModalMode || 'login';
     if (authModalMode) {
       setMode(authModalMode);
       setErrorMsg('');
       setResetSent(false);
     }
+    if (isOpen && nextMode === 'login') {
+      const savedPref = getRememberMePreference();
+      setRememberMe(savedPref);
+      if (savedPref) {
+        setEmail((prev) => prev || getRememberedEmail());
+      }
+    }
+    setShowTerms(false);
+    setShowPrivacy(false);
   }, [authModalMode, isOpen]);
 
   const handleClose = () => {
@@ -58,6 +70,8 @@ export function AuthModal() {
     setPassword('');
     setConfirmPassword('');
     setResetSent(false);
+    setShowTerms(false);
+    setShowPrivacy(false);
     setAgreedToTerms(false);
     setAuthModalOpen(false);
   };
@@ -68,6 +82,8 @@ export function AuthModal() {
     setPassword('');
     setConfirmPassword('');
     setResetSent(false);
+    setShowTerms(false);
+    setShowPrivacy(false);
     setAgreedToTerms(false);
   };
 
@@ -154,7 +170,7 @@ export function AuthModal() {
     setLoading(true);
     try {
       if (mode === 'login') {
-        await signIn(email, password);
+        await signIn(email, password, rememberMe);
         toast('Signed in successfully! Welcome back.', 'ok');
         handleClose();
       } else {
@@ -203,13 +219,14 @@ export function AuthModal() {
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={handleClose}
-      title={getTitle()}
-      description={getDescription()}
-      maxWidth="max-w-md"
-    >
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={handleClose}
+        title={getTitle()}
+        description={getDescription()}
+        maxWidth="max-w-md"
+      >
       <div className="space-y-4 text-xs">
         {/* Tab Switcher (Login and Register only) */}
         {(mode === 'login' || mode === 'register') && (
@@ -396,6 +413,24 @@ export function AuthModal() {
               </div>
             )}
 
+            {/* Remember Me (Login mode only) */}
+            {mode === 'login' && (
+              <label
+                htmlFor="login-remember-me"
+                className="flex items-center gap-2 text-[11px] text-ink-soft cursor-pointer select-none pt-0.5"
+              >
+                <input
+                  id="login-remember-me"
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="rounded border-line accent-accent cursor-pointer"
+                />
+                <span>Remember me</span>
+                <span className="text-[10.5px] text-ink-faint">· Keep me signed in on this device</span>
+              </label>
+            )}
+
             {/* Confirm Password (Register and Reset modes) */}
             {(mode === 'register' || mode === 'reset') && (
               <div className="animate-fade-in">
@@ -441,34 +476,47 @@ export function AuthModal() {
             )}
 
             {mode === 'register' && (
-              <label className="flex items-start gap-2 text-[10.5px] text-ink-muted px-1 leading-relaxed cursor-pointer select-none">
+              <div className="flex items-start gap-2 text-[10.5px] text-ink-muted px-1 leading-relaxed">
                 <input
+                  id="register-agree-terms"
                   type="checkbox"
                   checked={agreedToTerms}
                   onChange={(e) => setAgreedToTerms(e.target.checked)}
-                  className="mt-0.5 rounded border-line accent-accent cursor-pointer"
+                  className="mt-0.5 rounded border-line accent-accent cursor-pointer shrink-0"
                   required
                 />
                 <span>
-                  I agree to the{' '}
+                  <label htmlFor="register-agree-terms" className="cursor-pointer select-none">
+                    I agree to the{' '}
+                  </label>
                   <button
                     type="button"
-                    onClick={() => setShowTerms(true)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowTerms(true);
+                    }}
                     className="text-accent hover:underline font-medium cursor-pointer"
                   >
                     Terms of Service
-                  </button>{' '}
-                  and{' '}
+                  </button>
+                  <label htmlFor="register-agree-terms" className="cursor-pointer select-none">
+                    {' '}and{' '}
+                  </label>
                   <button
                     type="button"
-                    onClick={() => setShowPrivacy(true)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowPrivacy(true);
+                    }}
                     className="text-accent hover:underline font-medium cursor-pointer"
                   >
                     Privacy Policy
                   </button>
-                  .
+                  <label htmlFor="register-agree-terms" className="cursor-pointer select-none">
+                    .
+                  </label>
                 </span>
-              </label>
+              </div>
             )}
 
             <Button
@@ -508,9 +556,10 @@ export function AuthModal() {
           <span>Resume files and chats are strictly isolated to your account.</span>
         </div>
       </div>
+      </Modal>
 
-      <TermsModal isOpen={showTerms} onClose={() => setShowTerms(false)} />
-      <PrivacyModal isOpen={showPrivacy} onClose={() => setShowPrivacy(false)} />
-    </Modal>
+      <TermsModal isOpen={isOpen && showTerms} onClose={() => setShowTerms(false)} />
+      <PrivacyModal isOpen={isOpen && showPrivacy} onClose={() => setShowPrivacy(false)} />
+    </>
   );
 }
