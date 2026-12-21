@@ -89,7 +89,7 @@ AutoResumeAI/
 - **Frontend**: React 19, Vite, Tailwind CSS, `@supabase/supabase-js`, `docx-preview`, `idb` (IndexedDB).
 - **Backend**: Node.js, Express 5, `@xmldom/xmldom`, `jszip`, `docx`, `helmet`, `express-rate-limit`, `zod`.
 - **Database & Auth**: Supabase (PostgreSQL with Row Level Security, Secure JWTs).
-- **AI Integration**: OpenRouter (default: `deepseek/deepseek-v4.1-flash`), OpenAI-compatible providers, or Anthropic.
+- **AI Integration**: OpenRouter (default: `~z-ai/glm-latest:free`, automatic fallback: `deepseek/deepseek-v4.1-flash`), OpenAI-compatible providers, or Anthropic.
 
 ---
 
@@ -211,7 +211,8 @@ CLIENT_ORIGIN=http://localhost:5173
 # AI Provider Configuration (OpenRouter recommended)
 AI_PROVIDER=openrouter
 OPENROUTER_API_KEY=your_openrouter_api_key_here
-OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash
+OPENROUTER_MODEL=~z-ai/glm-latest:free
+OPENROUTER_FALLBACK_MODEL=deepseek/deepseek-v4.1-flash
 
 # Supabase Backend Configuration (Secret / Service Role Key - Never expose to client)
 SUPABASE_URL=https://your-project.supabase.co
@@ -300,7 +301,8 @@ This split architecture gives you instant global CDN delivery for the React app 
    - `NODE_ENV`: `production`
    - `CLIENT_ORIGIN`: `https://your-app.vercel.app` *(your Vercel production domain)*
    - `OPENROUTER_API_KEY`: `your_openrouter_api_key`
-   - `OPENROUTER_MODEL`: `deepseek/deepseek-v4.1-flash`
+   - `OPENROUTER_MODEL`: `~z-ai/glm-latest:free`
+   - `OPENROUTER_FALLBACK_MODEL`: `deepseek/deepseek-v4.1-flash`
    - `SUPABASE_URL`: `https://your-project.supabase.co`
    - `SUPABASE_SERVICE_ROLE_KEY`: `your_supabase_secret_service_role_key`
    - `GLOBAL_BUDGET_USD`: `5.00`

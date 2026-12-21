@@ -31,6 +31,11 @@ export async function completeJson({ system, messages, maxTokens }) {
 
 export function providerInfo() {
   return isAiConfigured()
-    ? { configured: true, provider: config.ai.provider, model: config.ai.model }
+    ? {
+        configured: true,
+        provider: config.ai.provider,
+        model: config.ai.model,
+        fallbackModel: config.ai.fallbackModel || null,
+      }
     : { configured: false };
 }

@@ -12,6 +12,9 @@ import { generateResumeDocx } from '../src/services/resumes/generate.js';
 import { structureHeuristically } from '../src/services/resumes/structureResume.js';
 import { resumeDataSchema } from '../src/services/resumes/schema.js';
 import { chatRequestSchema } from '../src/validators/schemas.js';
+import { config } from '../src/config/index.js';
+import { complete as openRouterComplete } from '../src/services/ai/providers/openrouter.js';
+import { estimateCost } from '../src/services/ai/budgetGuard.js';
 
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
 const run = (text, rpr = '') => `<w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ''}<w:t xml:space="preserve">${text}</w:t></w:r>`;
@@ -327,6 +330,62 @@ for (const template of ['classic', 'modern', 'compact']) {
     recovered.skills.map((s) => `${s.label}:${s.items}`),
     ['Programming:Python, Java', 'Databases:PostgreSQL, Supabase'],
   );
+}
+
+// OpenRouter automatic fallback (GLM free -> DeepSeek) and pricing check
+{
+  const origFetch = globalThis.fetch;
+  const origAi = { ...config.ai };
+  try {
+    config.ai.apiKey = 'sk-or-test-key';
+    config.ai.model = '~z-ai/glm-latest:free';
+    config.ai.fallbackModel = 'deepseek/deepseek-v4.1-flash';
+    config.ai.baseUrl = 'https://openrouter.ai/api/v1';
+
+    // 1. Primary returns 503 -> falls back to DeepSeek
+    const calledModels = [];
+    globalThis.fetch = async (_url, opts) => {
+      const reqBody = JSON.parse(opts.body);
+      calledModels.push(reqBody.model);
+      if (reqBody.model === '~z-ai/glm-latest:free') {
+        return new Response(JSON.stringify({ error: { message: 'Service unavailable' } }), { status: 503 });
+      }
+      return new Response(
+        JSON.stringify({
+          model: 'deepseek/deepseek-v4.1-flash',
+          choices: [{ message: { content: '{"reply":"ok"}' } }],
+          usage: { prompt_tokens: 1000, completion_tokens: 500, total_tokens: 1500 },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    };
+    const fallbackRes = await openRouterComplete({
+      system: 'sys',
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    assert.deepEqual(calledModels, ['~z-ai/glm-latest:free', 'deepseek/deepseek-v4.1-flash'], 'falls back to DeepSeek on 503');
+    assert.equal(fallbackRes.usage.model, 'deepseek/deepseek-v4.1-flash', 'reports fallback model in usage');
+
+    // 2. Primary returns 401 -> does NOT invoke fallback
+    const authModels = [];
+    globalThis.fetch = async (_url, opts) => {
+      const reqBody = JSON.parse(opts.body);
+      authModels.push(reqBody.model);
+      return new Response(JSON.stringify({ error: { message: 'Invalid key' } }), { status: 401 });
+    };
+    await assert.rejects(
+      () => openRouterComplete({ system: 'sys', messages: [{ role: 'user', content: 'hi' }] }),
+      (err) => err?.code === 'AI_AUTH',
+    );
+    assert.deepEqual(authModels, ['~z-ai/glm-latest:free'], 'does not fall back on AI_AUTH');
+
+    // 3. Pricing check
+    assert.equal(estimateCost({ model: '~z-ai/glm-latest:free', promptTokens: 10000, completionTokens: 5000 }), 0);
+    assert.ok(estimateCost({ model: 'deepseek/deepseek-v4.1-flash', promptTokens: 10000, completionTokens: 5000 }) > 0);
+  } finally {
+    globalThis.fetch = origFetch;
+    Object.assign(config.ai, origAi);
+  }
 }
 
 console.log('Smoke test passed.');

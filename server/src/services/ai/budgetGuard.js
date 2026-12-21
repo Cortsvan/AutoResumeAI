@@ -14,6 +14,7 @@ const MODEL_PRICING = {
   'google/gemini-flash-1.5': { prompt: 0.075, completion: 0.3 },
   'deepseek/deepseek-chat': { prompt: 0.14, completion: 0.28 },
   'deepseek/deepseek-v4.1-flash': { prompt: 0.14, completion: 0.28 },
+  '~z-ai/glm-latest:free': { prompt: 0, completion: 0 },
 };
 
 const DEFAULT_RATES = { prompt: 1.5, completion: 5.0 };
@@ -23,7 +24,7 @@ export function estimateCost({ model, promptTokens = 0, completionTokens = 0, ex
     return explicitCost;
   }
   const cleanModel = String(model || '').toLowerCase().trim();
-  const rates = MODEL_PRICING[cleanModel] || DEFAULT_RATES;
+  const rates = MODEL_PRICING[cleanModel] || (cleanModel.endsWith(':free') ? { prompt: 0, completion: 0 } : DEFAULT_RATES);
   const promptCost = (promptTokens / 1_000_000) * rates.prompt;
   const completionCost = (completionTokens / 1_000_000) * rates.completion;
   return Number((promptCost + completionCost).toFixed(6));

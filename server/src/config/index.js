@@ -18,7 +18,11 @@ function float(name, fallback) {
 const openrouterKey = process.env.OPENROUTER_API_KEY || '';
 const rawApiKey = openrouterKey || process.env.AI_API_KEY || '';
 const openrouterModel = process.env.OPENROUTER_MODEL || '';
-const rawModel = openrouterModel || process.env.AI_MODEL || 'deepseek/deepseek-v4.1-flash';
+const rawModel = openrouterModel || process.env.AI_MODEL || '~z-ai/glm-latest:free';
+const rawFallbackModel = (process.env.OPENROUTER_FALLBACK_MODEL ?? process.env.AI_FALLBACK_MODEL ?? '').trim();
+const fallbackModel = /^(?:none|false|off)$/i.test(rawFallbackModel)
+  ? ''
+  : rawFallbackModel || (rawModel.toLowerCase() === 'deepseek/deepseek-v4.1-flash' ? '' : 'deepseek/deepseek-v4.1-flash');
 
 // Determine provider: if OPENROUTER_API_KEY or OPENROUTER_MODEL is set, default to openrouter
 let provider = (process.env.AI_PROVIDER || '').trim().toLowerCase();
@@ -78,6 +82,7 @@ export const config = {
     provider,
     apiKey: rawApiKey,
     model: rawModel,
+    fallbackModel,
     baseUrl: (process.env.AI_BASE_URL || (provider === 'openrouter' ? 'https://openrouter.ai/api/v1' : '')).replace(/\/+$/, ''),
     timeoutMs: int('AI_TIMEOUT_MS', 60_000),
     maxOutputTokens: int('MAX_OUTPUT_TOKENS', 8000),

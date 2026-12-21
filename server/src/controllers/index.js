@@ -106,7 +106,7 @@ export async function chat(req, res) {
     // Record actual usage and update quota
     await finalizeAiUsage({
       userId,
-      model: config.ai.model,
+      model: result.usage?.model || config.ai.model,
       promptTokens: result.usage?.promptTokens || 0,
       completionTokens: result.usage?.completionTokens || 0,
       explicitCost: result.usage?.cost || null,

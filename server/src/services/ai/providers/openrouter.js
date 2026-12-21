@@ -46,19 +46,7 @@ export async function verifyModelId(modelId) {
   return found;
 }
 
-/**
- * Provider adapter for OpenRouter with token controls and usage extraction.
- */
-export async function complete({ system, messages, maxTokens = 8000, temperature = 0.3, json = true }) {
-  const apiKey = config.ai.apiKey;
-  const model = config.ai.model || 'deepseek/deepseek-v4.1-flash';
-  const timeoutMs = config.ai.timeoutMs || 60000;
-  const baseUrl = config.ai.baseUrl || 'https://openrouter.ai/api/v1';
-
-  if (!apiKey) {
-    throw new AppError(503, 'AI_NOT_CONFIGURED', 'OPENROUTER_API_KEY is not configured on the server.');
-  }
-
+async function completeWithModel({ apiKey, baseUrl, model, system, messages, maxTokens, temperature, json, timeoutMs }) {
   // Allow up to 8,000 max output tokens for full resume JSON structures
   const effectiveMaxTokens = Math.min(Number(maxTokens) || 8000, 8000);
 
@@ -68,7 +56,7 @@ export async function complete({ system, messages, maxTokens = 8000, temperature
       messages: [{ role: 'system', content: system }, ...messages],
       max_tokens: effectiveMaxTokens,
       temperature,
-      // For reasoning models (e.g. DeepSeek V4.1 Flash), keep reasoning focused so output tokens aren't consumed by thought traces
+      // For reasoning models (e.g. GLM / DeepSeek), keep reasoning focused so output tokens aren't consumed by thought traces
       reasoning: { effort: 'low' },
     };
     if (json && useJsonMode) {
@@ -109,7 +97,7 @@ export async function complete({ system, messages, maxTokens = 8000, temperature
   }
 
   if (!res.ok) {
-    throw mapOpenRouterStatus(res.status, await res.text().catch(() => ''));
+    throw mapOpenRouterStatus(res.status, await res.text().catch(() => ''), model);
   }
 
   let data;
@@ -164,19 +152,79 @@ export async function complete({ system, messages, maxTokens = 8000, temperature
   const completionTokens = data?.usage?.completion_tokens || 0;
   const totalTokens = data?.usage?.total_tokens || promptTokens + completionTokens;
   const cost = typeof data?.usage?.cost === 'number' ? data.usage.cost : (typeof data?.usage?.total_cost === 'number' ? data.usage.total_cost : null);
+  const resolvedModel = data?.model || model;
 
   return {
     text,
+    model: resolvedModel,
     usage: {
       promptTokens,
       completionTokens,
       totalTokens,
       cost,
+      model: resolvedModel,
     },
   };
 }
 
-export function mapOpenRouterStatus(status, responseBodyText = '') {
+/**
+ * Provider adapter for OpenRouter with token controls, usage extraction, and automatic fallback model retry.
+ */
+export async function complete({ system, messages, maxTokens = 8000, temperature = 0.3, json = true }) {
+  const apiKey = config.ai.apiKey;
+  const primaryModel = config.ai.model || '~z-ai/glm-latest:free';
+  const fallbackModel =
+    config.ai.fallbackModel !== undefined
+      ? config.ai.fallbackModel
+      : primaryModel.toLowerCase() === 'deepseek/deepseek-v4.1-flash'
+        ? ''
+        : 'deepseek/deepseek-v4.1-flash';
+  const timeoutMs = config.ai.timeoutMs || 60000;
+  const baseUrl = config.ai.baseUrl || 'https://openrouter.ai/api/v1';
+
+  if (!apiKey) {
+    throw new AppError(503, 'AI_NOT_CONFIGURED', 'OPENROUTER_API_KEY is not configured on the server.');
+  }
+
+  try {
+    return await completeWithModel({
+      apiKey,
+      baseUrl,
+      model: primaryModel,
+      system,
+      messages,
+      maxTokens,
+      temperature,
+      json,
+      timeoutMs,
+    });
+  } catch (err) {
+    const canFallback =
+      Boolean(fallbackModel) &&
+      fallbackModel.toLowerCase() !== primaryModel.toLowerCase() &&
+      err?.code !== 'AI_AUTH' &&
+      err?.code !== 'INSUFFICIENT_CREDITS';
+
+    if (!canFallback) {
+      throw err;
+    }
+
+    console.warn(`OpenRouter primary model (${primaryModel}) failed (${err?.code || 'ERROR'}: ${err?.message}). Falling back to ${fallbackModel}...`);
+    return await completeWithModel({
+      apiKey,
+      baseUrl,
+      model: fallbackModel,
+      system,
+      messages,
+      maxTokens,
+      temperature,
+      json,
+      timeoutMs,
+    });
+  }
+}
+
+export function mapOpenRouterStatus(status, responseBodyText = '', model = config.ai.model) {
   if (status === 401 || status === 403) {
     return new AppError(502, 'AI_AUTH', 'OpenRouter rejected the configured API credentials. Check OPENROUTER_API_KEY in server/.env.');
   }
@@ -187,7 +235,7 @@ export function mapOpenRouterStatus(status, responseBodyText = '') {
     return new AppError(429, 'AI_RATE_LIMITED', 'OpenRouter rate limit reached. Please wait a moment and try again.');
   }
   if (status === 404) {
-    return new AppError(502, 'AI_MODEL', `The configured OpenRouter model (${config.ai.model}) was not found or is currently unavailable.`);
+    return new AppError(502, 'AI_MODEL', `The configured OpenRouter model (${model}) was not found or is currently unavailable.`);
   }
 
   let errorMsg = 'OpenRouter returned an error. Please try again.';
