@@ -172,7 +172,7 @@ Both **Terms of Service** and **Privacy Policy** are accessible directly in the 
 - **Local-First Architecture**: Resumes, version checkpoints, drafts, and conversation histories are stored directly in the user's browser **IndexedDB** database. No resumes are stored in a persistent remote database.
 - **Account Data Isolation**: If multiple individuals share a computer or browser, signing into different accounts isolates the IndexedDB storage per user ID.
 - **Volatile In-Memory Processing**: When `.docx` or `.pdf` documents are uploaded for text/structure inspection or editing, they are processed strictly in server RAM and immediately discarded. No user files are saved to server disks.
-- **No Model Training**: Resume text transmitted to OpenRouter is processed under transient, zero-retention policies and is **never used to train public foundation models**.
+- **No Model Training & ZDR**: Resume text transmitted to OpenRouter enforces Zero Data Retention (`zdr: true`) and `data_collection: "deny"`, matching account-level ZDR-only routing, and is **never used to train public foundation models**.
 
 ---
 
@@ -253,7 +253,6 @@ Setting up the database takes under two minutes using the Supabase Web Console:
 - `public.ai_usage_logs`: Request-level token, model, and cost logging.
 - `public.global_budget`: Universal ledger tracking global spending, thresholds, and inflight reserve.
 - `public.admin_audit_logs`: Immutable audit trails for all administrative actions.
-- `public.resumes` & `public.conversations`: User cloud document and chat history storage.
 - `public.handle_new_user()`: Automated trigger creating a profile whenever a new user registers.
 - **Row Level Security (RLS) & SQL Grants**: Enforces that users can only read and write their own data, while service roles handle administrative quota and budget operations. Sensitive RPC functions are revoked from client execution.
 

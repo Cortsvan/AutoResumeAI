@@ -5,7 +5,7 @@ import { Badge } from '../ui/Badge.jsx';
 import { useStore, clearAllData, toast } from '../../app/store.js';
 import { Cpu, ShieldCheck, Database, Trash2, AlertTriangle } from 'lucide-react';
 
-export function SettingsModal({ isOpen, onClose, onOpenPrivacy, onOpenTerms }) {
+export function SettingsModal({ isOpen, onClose, onOpenPrivacy, onOpenTerms, onOpenContact }) {
   const serverConfig = useStore((s) => s.serverConfig);
   const serverOnline = useStore((s) => s.serverOnline);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -110,6 +110,19 @@ export function SettingsModal({ isOpen, onClose, onOpenPrivacy, onOpenTerms }) {
                 className="text-[11px] h-7 px-2.5"
               >
                 Terms of Service
+              </Button>
+            )}
+            {onOpenContact && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  onClose();
+                  onOpenContact('General Question');
+                }}
+                className="text-[11px] h-7 px-2.5"
+              >
+                Contact Support
               </Button>
             )}
           </div>

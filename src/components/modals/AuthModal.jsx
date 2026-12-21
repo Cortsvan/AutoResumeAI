@@ -43,6 +43,7 @@ export function AuthModal() {
   const [resetSent, setResetSent] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   useEffect(() => {
     if (authModalMode) {
@@ -57,6 +58,7 @@ export function AuthModal() {
     setPassword('');
     setConfirmPassword('');
     setResetSent(false);
+    setAgreedToTerms(false);
     setAuthModalOpen(false);
   };
 
@@ -66,6 +68,7 @@ export function AuthModal() {
     setPassword('');
     setConfirmPassword('');
     setResetSent(false);
+    setAgreedToTerms(false);
   };
 
   const handleSubmit = async (e) => {
@@ -140,6 +143,11 @@ export function AuthModal() {
 
     if (mode === 'register' && password !== confirmPassword) {
       setErrorMsg('Passwords do not match. Please re-enter matching passwords.');
+      return;
+    }
+
+    if (mode === 'register' && !agreedToTerms) {
+      setErrorMsg('Please agree to the Terms of Service and Privacy Policy to create an account.');
       return;
     }
 
@@ -433,25 +441,34 @@ export function AuthModal() {
             )}
 
             {mode === 'register' && (
-              <p className="text-[10.5px] text-ink-muted text-center px-1 leading-relaxed">
-                By creating an account, you agree to our{' '}
-                <button
-                  type="button"
-                  onClick={() => setShowTerms(true)}
-                  className="text-accent hover:underline font-medium cursor-pointer"
-                >
-                  Terms of Service
-                </button>{' '}
-                and{' '}
-                <button
-                  type="button"
-                  onClick={() => setShowPrivacy(true)}
-                  className="text-accent hover:underline font-medium cursor-pointer"
-                >
-                  Privacy Policy
-                </button>
-                .
-              </p>
+              <label className="flex items-start gap-2 text-[10.5px] text-ink-muted px-1 leading-relaxed cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={agreedToTerms}
+                  onChange={(e) => setAgreedToTerms(e.target.checked)}
+                  className="mt-0.5 rounded border-line accent-accent cursor-pointer"
+                  required
+                />
+                <span>
+                  I agree to the{' '}
+                  <button
+                    type="button"
+                    onClick={() => setShowTerms(true)}
+                    className="text-accent hover:underline font-medium cursor-pointer"
+                  >
+                    Terms of Service
+                  </button>{' '}
+                  and{' '}
+                  <button
+                    type="button"
+                    onClick={() => setShowPrivacy(true)}
+                    className="text-accent hover:underline font-medium cursor-pointer"
+                  >
+                    Privacy Policy
+                  </button>
+                  .
+                </span>
+              </label>
             )}
 
             <Button

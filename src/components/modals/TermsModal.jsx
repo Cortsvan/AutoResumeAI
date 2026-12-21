@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Modal } from '../ui/Modal.jsx';
 import { Button } from '../ui/Button.jsx';
 import { Badge } from '../ui/Badge.jsx';
+import { brand } from '../../app/brand.js';
+import { ContactModal } from './ContactModal.jsx';
 import {
   FileText,
   ShieldCheck,
@@ -12,15 +14,27 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 
-export function TermsModal({ isOpen, onClose }) {
+export function TermsModal({ isOpen, onClose, onOpenContact }) {
   const [activeTab, setActiveTab] = useState('summary'); // 'summary' | 'full'
+  const [internalContactOpen, setInternalContactOpen] = useState(false);
+  const [internalContactTopic, setInternalContactTopic] = useState('General Question');
+
+  const openContact = (topic = 'General Question') => {
+    if (onOpenContact) {
+      onClose();
+      onOpenContact(topic);
+    } else {
+      setInternalContactTopic(topic);
+      setInternalContactOpen(true);
+    }
+  };
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       title="Terms of Service"
-      description="Clear, fair guidelines on using AutoResumeAI, your document ownership, and AI generation policies."
+      description="Clear, fair guidelines on using AutoResumeAI, your document ownership, and AI generation policies. Last updated: December 21, 2026."
       maxWidth="max-w-2xl"
       footer={
         <div className="flex items-center justify-between w-full">
@@ -121,57 +135,104 @@ export function TermsModal({ isOpen, onClose }) {
           </div>
         ) : (
           <div className="space-y-4 pt-1 max-h-[50vh] overflow-y-auto pr-1 text-ink-soft text-[11px] leading-relaxed">
+            <p className="text-[10.5px] text-ink-muted italic">
+              Effective / Last Updated: December 21, 2026
+            </p>
+
             <section className="space-y-1">
               <h3 className="font-semibold text-ink text-xs">1. Acceptance of Terms</h3>
               <p>
-                By accessing or using AutoResumeAI ("the Service"), you agree to be bound by these Terms of Service. If you do not agree to these terms, you may not use the Service.
+                By accessing or using {brand.name} (&quot;the Service&quot;), you agree to be bound by these Terms of Service. If you do not agree to these terms, you may not use the Service.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h3 className="font-semibold text-ink text-xs">2. User Documents & Intellectual Property</h3>
+              <h3 className="font-semibold text-ink text-xs">2. Eligibility &amp; Minimum Age</h3>
               <p>
-                You retain all right, title, and interest in and to your original resume files, text entries, and personal career materials. We do not sell, rent, or claim ownership over any documents you process through the Service. Original uploaded DOCX and PDF files remain immutable in your browser's local storage.
+                You must be at least 16 years old (or the minimum legal working age in your jurisdiction) to create an account and use the Service. The Service is not directed to children under 13.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h3 className="font-semibold text-ink text-xs">3. Use of Artificial Intelligence Providers</h3>
+              <h3 className="font-semibold text-ink text-xs">3. User Documents &amp; Intellectual Property</h3>
               <p>
-                When you request resume rewrites or job-tailoring recommendations, text extracts are transmitted to our backend and routed through third-party AI provider infrastructure (OpenRouter and associated upstream LLM providers). Such processing is governed by the respective provider's terms and data use policies. When external AI keys are not configured, the Service operates in an internal Demo Mode without calling external providers.
+                You retain all right, title, and interest in and to your original resume files, text entries, and personal career materials. We do not sell, rent, or claim ownership over any documents you process through the Service. Original uploaded DOCX and PDF files remain immutable in your browser&apos;s local storage.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h3 className="font-semibold text-ink text-xs">4. Account Quotas, Rate Limits & Global Budget</h3>
+              <h3 className="font-semibold text-ink text-xs">4. Use of Artificial Intelligence Providers</h3>
+              <p>
+                When live AI is enabled, resume text, chat context, job descriptions, and any screenshots you attach are routed through OpenRouter with Zero Data Retention (<code>zdr: true</code>) and <code>data_collection: &quot;deny&quot;</code> enforced. If the primary model endpoint is unavailable, the Service may automatically fall back to a configured secondary ZDR-compliant model. When external AI keys are not configured, the Service operates in an internal Demo Mode without calling external providers.
+              </p>
+            </section>
+
+            <section className="space-y-1">
+              <h3 className="font-semibold text-ink text-xs">5. Account Quotas, Rate Limits &amp; Global Budget</h3>
               <p>
                 Standard user accounts are granted a default quota of 10 AI transformation requests per 24-hour UTC window. The Service enforces an internal global spending guard to prevent API overages. Administrators reserve the right to modify individual quotas, suspend abusive accounts, or temporarily pause AI features when spending thresholds are reached.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h3 className="font-semibold text-ink text-xs">5. Prohibited Conduct</h3>
+              <h3 className="font-semibold text-ink text-xs">6. Prohibited Conduct</h3>
               <p>
-                You agree not to: (a) attempt to bypass rate limits or quota guards; (b) upload malformed files, ZIP bombs, or materials containing malicious payloads; (c) reverse-engineer or attempt to extract private API credentials; or (d) use automated bots or scripts without explicit authorization.
+                You agree not to: (a) attempt to bypass rate limits or quota guards; (b) upload malformed files, ZIP/PDF bombs, or materials containing malicious payloads; (c) reverse-engineer or attempt to extract private API credentials; or (d) use automated bots or scripts without explicit authorization.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h3 className="font-semibold text-ink text-xs">6. Disclaimers & Limitation of Liability</h3>
+              <h3 className="font-semibold text-ink text-xs">7. Account Termination &amp; Deletion</h3>
               <p>
-                The Service is provided on an "AS IS" and "AS AVAILABLE" basis. AutoResumeAI makes no guarantees regarding interview invitations, job placement, or hiring outcomes. In no event shall AutoResumeAI or its operators be liable for indirect, incidental, special, or consequential damages resulting from your use of the Service.
+                You may stop using the Service and erase all locally stored documents from Settings at any time. To request permanent deletion of your account and server-side profile metadata, submit a request through our{' '}
+                <button
+                  type="button"
+                  onClick={() => openContact('Privacy & Account Deletion')}
+                  className="text-accent hover:underline font-medium cursor-pointer"
+                >
+                  Contact Support form
+                </button>. We may suspend or terminate accounts that violate these Terms.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h3 className="font-semibold text-ink text-xs">7. Modifications to Terms</h3>
+              <h3 className="font-semibold text-ink text-xs">8. Disclaimers &amp; Limitation of Liability</h3>
               <p>
-                We reserve the right to revise these Terms at any time. Continued use of the Service following modifications constitutes your acceptance of the revised Terms.
+                The Service is provided on an &quot;AS IS&quot; and &quot;AS AVAILABLE&quot; basis. {brand.name} makes no guarantees regarding interview invitations, job placement, or hiring outcomes. In no event shall {brand.name} or its operators be liable for indirect, incidental, special, or consequential damages resulting from your use of the Service.
+              </p>
+            </section>
+
+            <section className="space-y-1">
+              <h3 className="font-semibold text-ink text-xs">9. Governing Law &amp; Changes to Terms</h3>
+              <p>
+                These Terms are governed by applicable local laws, without prejudice to any mandatory consumer protection laws that apply in your country of residence. We may revise these Terms from time to time; the updated effective date will be shown above, and continued use constitutes acceptance of the revised Terms.
+              </p>
+            </section>
+
+            <section className="space-y-1">
+              <h3 className="font-semibold text-ink text-xs">10. Contact</h3>
+              <p>
+                Questions about these Terms may be sent through our{' '}
+                <button
+                  type="button"
+                  onClick={() => openContact('General Question')}
+                  className="text-accent hover:underline font-medium cursor-pointer"
+                >
+                  Contact Support form
+                </button>.
               </p>
             </section>
           </div>
         )}
       </div>
+
+      {!onOpenContact && (
+        <ContactModal
+          isOpen={internalContactOpen}
+          onClose={() => setInternalContactOpen(false)}
+          defaultTopic={internalContactTopic}
+        />
+      )}
     </Modal>
   );
 }

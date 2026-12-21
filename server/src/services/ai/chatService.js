@@ -66,7 +66,7 @@ async function requestStructured(system, messages) {
   try {
     return { json: extractJson(raw), usage };
   } catch (err) {
-    console.warn('Initial JSON parse failed. AI raw reply preview:', String(raw).slice(0, 200), 'Error:', err.message);
+    console.warn('Initial JSON parse failed.', { rawLength: String(raw ?? '').length, error: err.message });
     // One repair attempt.
     const repair = [
       ...messages,
@@ -82,7 +82,7 @@ async function requestStructured(system, messages) {
     try {
       return { json: extractJson(raw2), usage: usage2 };
     } catch (err2) {
-      console.error('Repair JSON parse also failed. AI raw reply preview:', String(raw2).slice(0, 300), 'Error:', err2.message);
+      console.error('Repair JSON parse also failed.', { rawLength: String(raw2 ?? '').length, error: err2.message });
       throw new AppError(502, 'AI_BAD_RESPONSE', 'The AI returned a response the app could not understand. Please try again.');
     }
   }

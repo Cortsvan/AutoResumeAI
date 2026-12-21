@@ -21,7 +21,7 @@ router.get('/config', optionalAuth, getConfig);
 router.post('/chat', aiLimiter, requireAuth, chat);
 
 // Document processing routes
-router.post('/documents/inspect', documentLimiter, uploadDocx, requireFile, inspectDocument);
+router.post('/documents/inspect', documentLimiter, optionalAuth, uploadDocx, requireFile, inspectDocument);
 router.post('/documents/apply', documentLimiter, uploadDocx, requireFile, applyDocumentEdits);
 router.post('/documents/generate', documentLimiter, generateDocument);
 router.post('/resumes/structure', aiLimiter, optionalAuth, structureDocument);

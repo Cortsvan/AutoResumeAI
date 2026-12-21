@@ -342,11 +342,13 @@ for (const template of ['classic', 'modern', 'compact']) {
     config.ai.fallbackModel = 'deepseek/deepseek-v4.1-flash';
     config.ai.baseUrl = 'https://openrouter.ai/api/v1';
 
-    // 1. Primary returns 503 -> falls back to DeepSeek
+    // 1. Primary returns 503 -> falls back to DeepSeek (and both enforce ZDR + data_collection: 'deny')
     const calledModels = [];
+    const providerSettings = [];
     globalThis.fetch = async (_url, opts) => {
       const reqBody = JSON.parse(opts.body);
       calledModels.push(reqBody.model);
+      providerSettings.push(reqBody.provider);
       if (reqBody.model === '~z-ai/glm-latest:free') {
         return new Response(JSON.stringify({ error: { message: 'Service unavailable' } }), { status: 503 });
       }
@@ -364,6 +366,14 @@ for (const template of ['classic', 'modern', 'compact']) {
       messages: [{ role: 'user', content: 'hi' }],
     });
     assert.deepEqual(calledModels, ['~z-ai/glm-latest:free', 'deepseek/deepseek-v4.1-flash'], 'falls back to DeepSeek on 503');
+    assert.deepEqual(
+      providerSettings,
+      [
+        { zdr: true, data_collection: 'deny' },
+        { zdr: true, data_collection: 'deny' },
+      ],
+      'enforces ZDR and data_collection deny on primary and fallback requests',
+    );
     assert.equal(fallbackRes.usage.model, 'deepseek/deepseek-v4.1-flash', 'reports fallback model in usage');
 
     // 2. Primary returns 401 -> does NOT invoke fallback

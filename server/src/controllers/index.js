@@ -134,7 +134,9 @@ export async function chat(req, res) {
 export async function inspectDocument(req, res) {
   const filename = String(req.file.originalname || '').toLowerCase();
   if (filename.endsWith('.pdf') || isPdfBuffer(req.file.buffer)) {
-    const pdfResult = await inspectPdfBuffer(req.file.buffer);
+    const pdfResult = await inspectPdfBuffer(req.file.buffer, {
+      useAi: Boolean(req.user) && isAiConfigured(),
+    });
     return res.json(pdfResult);
   }
 

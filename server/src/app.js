@@ -64,7 +64,7 @@ export function createApp() {
           'style-src': ["'self'", "'unsafe-inline'"],
           'font-src': ["'self'", 'data:'],
           'frame-src': ["'self'", 'blob:'],
-          'connect-src': ["'self'", 'https://*.supabase.co'],
+          'connect-src': ["'self'", 'https://*.supabase.co', 'https://api.web3forms.com'],
           'upgrade-insecure-requests': null,
         },
       },

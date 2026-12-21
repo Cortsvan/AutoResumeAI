@@ -58,6 +58,8 @@ async function completeWithModel({ apiKey, baseUrl, model, system, messages, max
       temperature,
       // For reasoning models (e.g. GLM / DeepSeek), keep reasoning focused so output tokens aren't consumed by thought traces
       reasoning: { effort: 'low' },
+      // Enforce Zero Data Retention and exclude endpoints that collect or train on request data
+      provider: { zdr: true, data_collection: 'deny' },
     };
     if (json && useJsonMode) {
       body.response_format = { type: 'json_object' };
@@ -142,7 +144,8 @@ async function completeWithModel({ apiKey, baseUrl, model, system, messages, max
     console.error('OpenRouter empty response diagnostics:', {
       model,
       finishReason: data?.choices?.[0]?.finish_reason,
-      message: data?.choices?.[0]?.message,
+      hasContent: Boolean(data?.choices?.[0]?.message?.content),
+      hasReasoning: Boolean(data?.choices?.[0]?.message?.reasoning || data?.choices?.[0]?.message?.reasoning_content),
       usage: data?.usage,
     });
     throw new AppError(502, 'AI_BAD_RESPONSE', 'OpenRouter returned an empty response. Please try again.');

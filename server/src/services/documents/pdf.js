@@ -1259,7 +1259,7 @@ async function buildDirectPdfDocx(rawParagraphs) {
  * Parses an uploaded PDF resume buffer, reconstructs multi-column/section structure,
  * and generates a formatted, editable working DOCX file with matching paragraph IDs.
  */
-export async function inspectPdfBuffer(buffer) {
+export async function inspectPdfBuffer(buffer, { useAi = false } = {}) {
   if (!isPdfBuffer(buffer)) {
     throw new AppError(422, 'INVALID_PDF', 'This file is not a valid PDF document.');
   }
@@ -1293,7 +1293,7 @@ export async function inspectPdfBuffer(buffer) {
   }
 
   const { data: structuredData } = await structureResume(rawParagraphs, {
-    useAi: isAiConfigured(),
+    useAi: Boolean(useAi) && isAiConfigured(),
   });
 
   const hasStructuredContent = Boolean(

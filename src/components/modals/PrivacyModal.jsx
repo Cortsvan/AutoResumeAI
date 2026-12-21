@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Modal } from '../ui/Modal.jsx';
 import { Button } from '../ui/Button.jsx';
 import { Badge } from '../ui/Badge.jsx';
+import { brand } from '../../app/brand.js';
+import { ContactModal } from './ContactModal.jsx';
 import {
   ShieldCheck,
   Lock,
@@ -13,15 +15,27 @@ import {
   Server,
 } from 'lucide-react';
 
-export function PrivacyModal({ isOpen, onClose }) {
+export function PrivacyModal({ isOpen, onClose, onOpenContact }) {
   const [activeTab, setActiveTab] = useState('storage'); // 'storage' | 'ai' | 'documents'
+  const [internalContactOpen, setInternalContactOpen] = useState(false);
+  const [internalContactTopic, setInternalContactTopic] = useState('General Question');
+
+  const openContact = (topic = 'General Question') => {
+    if (onOpenContact) {
+      onClose();
+      onOpenContact(topic);
+    } else {
+      setInternalContactTopic(topic);
+      setInternalContactOpen(true);
+    }
+  };
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       title="Privacy & Document Safety"
-      description="How AutoResumeAI protects your personal information, files, and privacy."
+      description="How AutoResumeAI protects your personal information, files, and privacy. Last updated: December 21, 2026."
       size="lg"
       footer={
         <div className="flex items-center justify-between w-full">
@@ -121,9 +135,9 @@ export function PrivacyModal({ isOpen, onClose }) {
               </div>
             </div>
 
-            <div className="p-3 bg-surface border border-line rounded-lg text-[11px] text-ink-muted flex items-center justify-between">
-              <span>Zero tracking cookies · Zero behavioral analytics</span>
-              <span className="text-ok font-medium">100% Private</span>
+            <div className="p-3 bg-surface border border-line rounded-lg text-[11px] text-ink-muted flex items-center justify-between gap-2">
+              <span>No tracking cookies or behavioral analytics · Essential browser storage used for sessions &amp; local files</span>
+              <span className="text-ok font-medium shrink-0">Local-First</span>
             </div>
           </div>
         )}
@@ -143,33 +157,33 @@ export function PrivacyModal({ isOpen, onClose }) {
               </div>
 
               <p className="text-ink-soft text-[11px] leading-relaxed">
-                When you request resume suggestions or job tailoring, only the necessary text
-                content is passed to the AI engine to generate recommendations.
+                When you use live AI features (chat suggestions, tailoring, or PDF structuring while signed in),
+                only the required text and any images you attach are routed through OpenRouter with Zero Data Retention enforced.
               </p>
 
               <div className="space-y-2 bg-paper p-3 rounded-lg border border-line text-[11px]">
                 <div className="flex items-start gap-2">
                   <span className="text-ok font-bold">✓</span>
                   <span className="text-ink-soft">
-                    <strong>No model training:</strong> Your resume data and personal information are not used to train public AI foundation models.
+                    <strong>Zero Data Retention &amp; No Training:</strong> Every OpenRouter request enforces <code>zdr: true</code> and <code>data_collection: &quot;deny&quot;</code> alongside account-level ZDR-only routing, so prompts and outputs are not retained or used to train AI models.
                   </span>
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="text-ok font-bold">✓</span>
                   <span className="text-ink-soft">
-                    <strong>In-memory server processing:</strong> Documents are processed in temporary RAM memory only. No uploaded files are ever saved to the server disk.
+                    <strong>In-memory server processing &amp; clean logs:</strong> Uploaded files are processed in temporary RAM only and never saved to disk. Server error logs record only technical metadata—never resume text or AI message bodies.
                   </span>
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="text-ok font-bold">✓</span>
                   <span className="text-ink-soft">
-                    <strong>Demo Mode available:</strong> You can test the entire workflow with built-in realistic suggestions without configuring any external AI keys.
+                    <strong>Demo Mode available:</strong> You can test the workflow with built-in sample suggestions without sending any data to external AI providers.
                   </span>
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="text-accent font-bold">ℹ</span>
                   <span className="text-ink-soft">
-                    <strong>External AI Processing:</strong> When live AI is used, resume text sent to OpenRouter is processed externally under OpenRouter and the chosen upstream provider's privacy policies. No credentials or full files are retained on our servers.
+                    <strong>What is sent to live AI:</strong> Active resume text (up to 40,000 characters), up to the last 12 chat messages, job descriptions you submit, screenshots you explicitly attach, and—for signed-in users uploading PDFs—extracted PDF text for section structuring.
                   </span>
                 </div>
               </div>
@@ -223,56 +237,105 @@ export function PrivacyModal({ isOpen, onClose }) {
         {/* Tab 4: Full Privacy Policy */}
         {activeTab === 'policy' && (
           <div className="space-y-4 pt-1 max-h-[50vh] overflow-y-auto pr-1 text-ink-soft text-[11px] leading-relaxed">
+            <p className="text-[10.5px] text-ink-muted italic">
+              Effective / Last Updated: December 21, 2026
+            </p>
+
             <section className="space-y-1">
               <h3 className="font-semibold text-ink text-xs">1. Information We Collect</h3>
               <p>
                 <strong>Account Information:</strong> When you register for an account, we collect your first name, last name, email address, and authentication credentials through Supabase Auth.
               </p>
               <p>
-                <strong>Document Data:</strong> Uploaded DOCX and PDF resumes, extracted text, edits, and conversation logs are stored locally within your browser's IndexedDB storage.
+                <strong>Document Data (Local Only):</strong> Uploaded DOCX and PDF resumes, extracted text, edits, and conversation histories are stored locally in your browser&apos;s IndexedDB database—not in a remote database.
               </p>
               <p>
-                <strong>Operational Telemetry:</strong> We maintain minimal server-side operational logs including daily request counts, token usage, and quota status to enforce usage tiers and spending caps. We do not store persistent copies of your resume documents on our backend servers.
+                <strong>Operational &amp; Technical Data:</strong> We maintain minimal server-side operational records including daily request counts, token usage, model identifiers, and quota status to enforce usage tiers and spending caps. Server error logs record only technical diagnostics (such as status codes and lengths), never resume text or AI reply contents.
               </p>
-            </section>
-
-            <section className="space-y-1">
-              <h3 className="font-semibold text-ink text-xs">2. In-Memory Processing Architecture</h3>
               <p>
-                When a document is uploaded for structure inspection or XML diffing, it is parsed strictly in volatile memory (RAM) and immediately cleared. No files are persisted to server disks or remote object storage.
+                <strong>Contact Form Submissions:</strong> If you use the Contact Support form, we receive your name, email address, selected topic, and message solely so we can respond to your inquiry or process a deletion request.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h3 className="font-semibold text-ink text-xs">3. External AI Data Processing (OpenRouter)</h3>
+              <h3 className="font-semibold text-ink text-xs">2. In-Memory Processing &amp; Essential Browser Storage</h3>
               <p>
-                When you initiate an AI suggestion, job tailoring, or resume chat query, the specific resume text excerpts and instructions are transmitted to OpenRouter and its upstream model providers. These transmissions occur under zero-retention or transient processing agreements. Your document content is not used to train public foundation models.
+                When a DOCX or PDF is uploaded for inspection or editing, it is processed strictly in volatile memory (RAM) and immediately discarded after returning the response. No uploaded files are persisted to server disks or remote object storage.
+              </p>
+              <p>
+                We do not use advertising or behavioral tracking cookies. Essential browser storage (<code>IndexedDB</code> for local documents and <code>localStorage</code> for Supabase authentication sessions) is used solely to operate the application.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h3 className="font-semibold text-ink text-xs">4. Local Storage and Multi-Account Isolation</h3>
+              <h3 className="font-semibold text-ink text-xs">3. External AI Data Processing (OpenRouter ZDR)</h3>
               <p>
-                AutoResumeAI is built on a local-first storage design. Data saved in your browser (resumes, drafts, version checkpoints) is keyed to your authenticated account ID, preventing accidental crossover between different users on shared devices.
+                When live AI is enabled, the application transmits active resume text (up to 40,000 characters), up to the last 12 conversation messages, any job description you provide, and any screenshots you explicitly attach in chat to OpenRouter. For signed-in users uploading PDF files, extracted PDF text may also be sent for automated section structuring. Unauthenticated PDF uploads use local rule-based structuring only.
+              </p>
+              <p>
+                All OpenRouter API requests enforce Zero Data Retention (<code>zdr: true</code>) and deny upstream data collection (<code>data_collection: &quot;deny&quot;</code>), matching our OpenRouter account-level ZDR-only routing policy. Prompts and completions are not retained or used to train public AI foundation models. If no ZDR-compliant endpoint is available for a model, the request is rejected or routed to a configured ZDR-compliant fallback model.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h3 className="font-semibold text-ink text-xs">5. Data Retention and Deletion</h3>
+              <h3 className="font-semibold text-ink text-xs">4. Third-Party Subprocessors</h3>
               <p>
-                You have the full right to delete your data at any time. You can wipe all locally stored documents and conversation histories in Settings with one click. To delete your account and associated server metadata, contact an administrator.
+                We rely on the following infrastructure providers to operate the Service:
+              </p>
+              <ul className="list-disc list-inside space-y-0.5 pl-1">
+                <li><strong>Supabase:</strong> Authentication, user profile metadata, usage quotas, and global spending ledger.</li>
+                <li><strong>OpenRouter &amp; ZDR Model Providers:</strong> Transient AI inference under Zero Data Retention and no-training controls.</li>
+                <li><strong>Web3Forms:</strong> Delivers optional Contact Support form submissions directly to our support inbox.</li>
+                <li><strong>Hosting Infrastructure (e.g., Vercel &amp; Railway):</strong> Transient HTTPS request routing, static asset delivery, and in-memory IP rate-limiting.</li>
+              </ul>
+            </section>
+
+            <section className="space-y-1">
+              <h3 className="font-semibold text-ink text-xs">5. Local Storage &amp; Multi-Account Isolation</h3>
+              <p>
+                Data saved in your browser (resumes, drafts, version checkpoints, and chats) is partitioned by your authenticated account ID in IndexedDB, preventing accidental crossover between different users on shared devices.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h3 className="font-semibold text-ink text-xs">6. Contact & Inquiries</h3>
+              <h3 className="font-semibold text-ink text-xs">6. Data Retention, Deletion &amp; Privacy Rights</h3>
               <p>
-                If you have questions regarding this Privacy Policy or your personal data, please reach out to the administrator of your AutoResumeAI instance.
+                You may delete all locally stored resumes, drafts, and conversations at any time from Settings with one click. To request deletion of your account and associated server-side metadata (profile and usage records), submit a request through our{' '}
+                <button
+                  type="button"
+                  onClick={() => openContact('Privacy & Account Deletion')}
+                  className="text-accent hover:underline font-medium cursor-pointer"
+                >
+                  Contact Support form
+                </button>{' '}
+                using your registered email address.
+              </p>
+            </section>
+
+            <section className="space-y-1">
+              <h3 className="font-semibold text-ink text-xs">7. Contact &amp; Inquiries</h3>
+              <p>
+                For privacy questions, data access/deletion requests, or concerns regarding this Privacy Policy, please reach out to {brand.name} through our{' '}
+                <button
+                  type="button"
+                  onClick={() => openContact('General Question')}
+                  className="text-accent hover:underline font-medium cursor-pointer"
+                >
+                  Contact Support form
+                </button>.
               </p>
             </section>
           </div>
         )}
       </div>
+
+      {!onOpenContact && (
+        <ContactModal
+          isOpen={internalContactOpen}
+          onClose={() => setInternalContactOpen(false)}
+          defaultTopic={internalContactTopic}
+        />
+      )}
     </Modal>
   );
 }

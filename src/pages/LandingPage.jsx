@@ -21,6 +21,7 @@ import {
 import { HowItWorksSection } from '../components/landing/HowItWorksSection.jsx';
 import { PrivacyModal } from '../components/modals/PrivacyModal.jsx';
 import { TermsModal } from '../components/modals/TermsModal.jsx';
+import { ContactModal } from '../components/modals/ContactModal.jsx';
 
 export function LandingPage({
   onStartImprove,
@@ -31,6 +32,13 @@ export function LandingPage({
   const navigate = useNavigate();
   const [privacyModalOpen, setPrivacyModalOpen] = useState(Boolean(initialOpenPrivacy));
   const [termsModalOpen, setTermsModalOpen] = useState(false);
+  const [contactModalOpen, setContactModalOpen] = useState(false);
+  const [contactTopic, setContactTopic] = useState('General Question');
+
+  const openContact = (topic = 'General Question') => {
+    setContactTopic(topic);
+    setContactModalOpen(true);
+  };
 
   const scrollToSection = (id) => {
     const el = document.getElementById(id);
@@ -337,15 +345,23 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* Dedicated Privacy & Terms Modals */}
+      {/* Dedicated Privacy, Terms & Contact Modals */}
       <PrivacyModal
         isOpen={privacyModalOpen}
         onClose={() => setPrivacyModalOpen(false)}
+        onOpenContact={openContact}
       />
 
       <TermsModal
         isOpen={termsModalOpen}
         onClose={() => setTermsModalOpen(false)}
+        onOpenContact={openContact}
+      />
+
+      <ContactModal
+        isOpen={contactModalOpen}
+        onClose={() => setContactModalOpen(false)}
+        defaultTopic={contactTopic}
       />
 
       {/* Minimal Footer */}
@@ -357,6 +373,13 @@ export function LandingPage({
             <span>Resume Studio</span>
           </div>
           <div className="flex items-center gap-4 text-[11px]">
+            <button
+              type="button"
+              onClick={() => openContact('General Question')}
+              className="text-ink-muted hover:text-accent transition-colors cursor-pointer"
+            >
+              Contact
+            </button>
             <button
               type="button"
               onClick={() => setTermsModalOpen(true)}

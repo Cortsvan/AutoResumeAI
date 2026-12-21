@@ -11,6 +11,7 @@ import { SettingsModal } from '../components/modals/SettingsModal.jsx';
 import { HowItWorksModal } from '../components/modals/HowItWorksModal.jsx';
 import { PrivacyModal } from '../components/modals/PrivacyModal.jsx';
 import { TermsModal } from '../components/modals/TermsModal.jsx';
+import { ContactModal } from '../components/modals/ContactModal.jsx';
 import { Menu, FileText, MessageSquare } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 
@@ -38,7 +39,14 @@ export function WorkspacePage() {
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
+  const [contactTopic, setContactTopic] = useState('General Question');
   const [resumeToRedesign, setResumeToRedesign] = useState(null);
+
+  const openContact = (topic = 'General Question') => {
+    setContactTopic(topic);
+    setContactOpen(true);
+  };
 
   // Ensure an active conversation exists
   useEffect(() => {
@@ -218,6 +226,7 @@ export function WorkspacePage() {
         onClose={() => setSettingsOpen(false)}
         onOpenPrivacy={() => setPrivacyOpen(true)}
         onOpenTerms={() => setTermsOpen(true)}
+        onOpenContact={openContact}
       />
 
       <HowItWorksModal
@@ -230,11 +239,19 @@ export function WorkspacePage() {
       <PrivacyModal
         isOpen={privacyOpen}
         onClose={() => setPrivacyOpen(false)}
+        onOpenContact={openContact}
       />
 
       <TermsModal
         isOpen={termsOpen}
         onClose={() => setTermsOpen(false)}
+        onOpenContact={openContact}
+      />
+
+      <ContactModal
+        isOpen={contactOpen}
+        onClose={() => setContactOpen(false)}
+        defaultTopic={contactTopic}
       />
     </div>
   );
