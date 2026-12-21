@@ -21,7 +21,7 @@ import {
 import { HowItWorksSection } from '../components/landing/HowItWorksSection.jsx';
 import { PrivacyModal } from '../components/modals/PrivacyModal.jsx';
 import { TermsModal } from '../components/modals/TermsModal.jsx';
-import { ContactForm, ContactModal } from '../components/modals/ContactModal.jsx';
+import { ContactModal } from '../components/modals/ContactModal.jsx';
 
 export function LandingPage({
   onStartImprove,
@@ -345,13 +345,6 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* Contact Section */}
-      <section id="contact" className="py-14 px-4 sm:px-6 border-t border-line bg-sunken/30">
-        <div className="max-w-lg mx-auto">
-          <ContactForm />
-        </div>
-      </section>
-
       {/* Dedicated Privacy, Terms & Contact Modals */}
       <PrivacyModal
         isOpen={privacyModalOpen}
@@ -382,7 +375,7 @@ export function LandingPage({
           <div className="flex items-center gap-4 text-[11px]">
             <button
               type="button"
-              onClick={() => scrollToSection('contact')}
+              onClick={() => openContact('General Question')}
               className="text-ink-muted hover:text-accent transition-colors cursor-pointer"
             >
               Contact
